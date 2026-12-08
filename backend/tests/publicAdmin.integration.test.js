@@ -43,7 +43,7 @@ async function cleanup() {
     await prisma.bobotIndikator.deleteMany({ where: { periodeId: per.id } }).catch(() => {});
     await prisma.periodePenilaian.deleteMany({ where: { id: per.id } }).catch(() => {});
   }
-  await prisma.madrasah.deleteMany({ where: { nomorMadrasah: { startsWith: `BMU-${NS}` } } }).catch(() => {});
+  await prisma.madrasah.deleteMany({ where: { nsm: { startsWith: NS } } }).catch(() => {});
   await prisma.user.deleteMany({ where: { OR: [{ nip: { startsWith: NS } }, { email: { contains: '@test.local' } }] } }).catch(() => {});
   await prisma.auditLog.deleteMany({ where: { ipAddress: ip } }).catch(() => {});
 }
@@ -54,7 +54,7 @@ async function setup() {
   });
   const madrasah = await prisma.madrasah.create({
     data: {
-      nomorMadrasah: `BMU-${NS}-001`,
+      nsm: `${NS}-001`,
       namaMadrasah: `Madrasah ${NS}`,
       jenjang: 'MI',
       statusKepemilikan: 'Negeri',
@@ -314,9 +314,12 @@ describe.skipIf(!dbGate())('Publik & Admin (PUBADM)', () => {
   it('Akun GET/POST/PATCH + duplicate email 409 + admin wajib nip', async () => {
     const list = await accountService.listAkun({ page: '1', limit: '5' });
     expect(list.total).toBeGreaterThanOrEqual(2);
-    // operator: tanpa nip (login via email)
+    // operator: tanpa nip (login via NSM madrasah yang belum punya akun)
+    const madrasahBebas = await prisma.madrasah.create({
+      data: { nsm: `${NS}-002`, namaMadrasah: `Madrasah ${NS} B`, jenjang: 'MI', statusKepemilikan: 'Negeri', jumlahSiswa: 10, alamat: 'Jl Final B', slug: `slug-b-${NS.toLowerCase()}-${Date.now()}`, kelompok: 'MI' },
+    });
     const created = await accountService.createAkun(
-      { name: 'New User', email: `new-${Date.now()}@test.local`, password: 'Password123', role: 'operator' },
+      { name: 'New User', email: `new-${Date.now()}@test.local`, password: 'Password123', role: 'operator', madrasahId: madrasahBebas.id },
       { userId: ctx.admin.id, ip },
     );
     expect(created.nip).toBeNull();
@@ -326,7 +329,7 @@ describe.skipIf(!dbGate())('Publik & Admin (PUBADM)', () => {
     expect(audit).toBeTruthy();
     // duplikat email operator -> 409
     await expect(
-      accountService.createAkun({ name: 'Dup', email: created.email, password: 'Password123' }, { userId: ctx.admin.id, ip }),
+      accountService.createAkun({ name: 'Dup', nip: `${NS}-DUP`, email: created.email, password: 'Password123', role: 'admin' }, { userId: ctx.admin.id, ip }),
     ).rejects.toMatchObject({ status: 409 });
     // admin tanpa nip -> 400
     await expect(

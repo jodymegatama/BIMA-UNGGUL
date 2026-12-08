@@ -14,7 +14,7 @@ const DUMMY_USER_NIPS = [
   // operator dummy kini tanpa nip — dicocokkan via email di bawah
 ];
 const DUMMY_PERIODE_NAMES = ['TEST/2026', 'E2E-VAL/2026', 'PUBADM/2026', '2099/2100'];
-const DUMMY_MADRASAH_BMUS = ['BMU-999001'];
+const DUMMY_MADRASAH_BMUS = ['999999999001'];
 
 async function main() {
   console.log('🧹 Memulai pembersihan data dummy...');
@@ -63,21 +63,21 @@ async function main() {
   const dummyMadrasah = await prisma.madrasah.findMany({
     where: {
       OR: [
-        { nomorMadrasah: { in: DUMMY_MADRASAH_BMUS } },
-        { nomorMadrasah: { startsWith: 'BMU-TEST' } },
-        { nomorMadrasah: { startsWith: 'BMU-E2E-VAL' } },
-        { nomorMadrasah: { startsWith: 'BMU-PUBADM' } },
+        { nsm: { in: DUMMY_MADRASAH_BMUS } },
+        { nsm: { startsWith: 'BMU-TEST' } },
+        { nsm: { startsWith: 'BMU-E2E-VAL' } },
+        { nsm: { startsWith: 'BMU-PUBADM' } },
         { slug: 'mi-negeri-dummy' },
         { slug: { startsWith: 'slug-pubadm-' } },
         { slug: { startsWith: 'madrasah-e2e-val-' } },
         { slug: { startsWith: 'mi-test-' } },
       ],
     },
-    select: { id: true, nomorMadrasah: true },
+    select: { id: true, nsm: true },
   });
   const dummyMadrasahIds = dummyMadrasah.map((m) => m.id);
   console.log(`→ Dummy madrasah to delete: ${dummyMadrasahIds.length}`);
-  for (const m of dummyMadrasah) console.log(`   - ${m.nomorMadrasah}`);
+  for (const m of dummyMadrasah) console.log(`   - ${m.nsm}`);
 
   // 5. Atomic purge
   const result = await prisma.$transaction(async (tx) => {

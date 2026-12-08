@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs';
 import { prisma } from '../src/db/prisma.js';
 import { register } from '../src/controllers/authController.js';
-import { approveUserAndCreateMadrasah } from '../src/services/authService.js';
+import { approveUserAccount } from '../src/services/authService.js';
 import { createMadrasah, listMadrasah } from '../src/services/madrasahService.js';
 import { calculateRanking, calculateRankingAllGroups, calculateSkorMadrasah } from '../src/services/scoringService.js';
 import { getValidasiQueue } from '../src/services/validationService.js';
@@ -16,6 +16,9 @@ describe.skipIf(!dbGate())('Empat kelompok: RA, periode lama, migrasi dan ekspor
   const ns = `GRP4-${Date.now()}`;
   const madrasahIds = [], userIds = [], periodIds = [], maintenanceAuditIds = [];
   let admin, indikators, periods, ra;
+  // NSM fixture 12 digit unik per pemanggilan (prefix 98 dihindari dari data master)
+  let nsmSeq = Number(String(Date.now()).slice(-7)) * 100;
+  const nsmBaru = () => `98${String(++nsmSeq).padStart(10, '0')}`;
 
   beforeAll(async () => {
     admin = await prisma.user.create({ data: { name: ns, email: `${ns}@example.test`, password: 'fixture', role: 'admin', status: 'aktif' } });
@@ -49,24 +52,26 @@ describe.skipIf(!dbGate())('Empat kelompok: RA, periode lama, migrasi dan ekspor
   it('pendaftaran/approval dan admin menerima RA negeri maupun swasta', async () => {
     ra = [];
     for (const statusKepemilikan of ['Negeri', 'Swasta']) {
-      const madrasahData = { nama: `${ns}-daftar-${statusKepemilikan}`, jenjang: 'RA', statusKepemilikan, jumlahSiswa: 100, alamat: 'Alamat fixture RA' };
+      const madrasahData = { jenjang: 'RA', statusKepemilikan, jumlahSiswa: 100, alamat: 'Alamat fixture RA' };
+      // master madrasah dibuat admin, operator mendaftar dengan NSM-nya lalu di-approve
+      const master = await createMadrasah({ ...madrasahData, nsm: nsmBaru(), namaMadrasah: `${ns}-daftar-${statusKepemilikan}` }, { userId: admin.id, ip: 'fixture-grp4' });
+      madrasahIds.push(master.id);
       const res = { code: 200, status(code) { this.code = code; return this; }, json(body) { this.body = body; } };
-      await register({ body: { name: ns, email: `${ns}-${statusKepemilikan}@example.test`, password: 'FixturePass123', telepon: '081234567890', madrasahData }, ip: 'fixture-grp4' }, res);
+      await register({ body: { name: ns, nsm: master.nsm, telepon: '081234567890' }, ip: 'fixture-grp4' }, res);
       if (res.body?.user?.id) userIds.push(res.body.user.id);
       expect(res.code).toBe(201);
-      const approved = await approveUserAndCreateMadrasah(res.body.user.id, madrasahData);
-      madrasahIds.push(approved.madrasah.id);
-      ra.push(approved.madrasah);
-      expect(approved.user).toMatchObject({ id: res.body.user.id, madrasahId: approved.madrasah.id, status: 'aktif' });
-      expect(approved.madrasah).toMatchObject({ kelompok: 'RA', jenjang: 'RA', statusKepemilikan });
-      const created = await createMadrasah({ ...madrasahData, namaMadrasah: `${ns}-admin-${statusKepemilikan}` }, { userId: admin.id, ip: 'fixture-grp4' });
+      const approved = await approveUserAccount(res.body.user.id);
+      ra.push(master);
+      expect(approved.user).toMatchObject({ id: res.body.user.id, madrasahId: master.id, status: 'aktif' });
+      expect(master).toMatchObject({ kelompok: 'RA', jenjang: 'RA', statusKepemilikan });
+      const created = await createMadrasah({ ...madrasahData, nsm: nsmBaru(), namaMadrasah: `${ns}-admin-${statusKepemilikan}` }, { userId: admin.id, ip: 'fixture-grp4' });
       madrasahIds.push(created.id);
       expect(created).toMatchObject({ kelompok: 'RA', statusKepemilikan });
     }
   });
 
   it('sepuluh indikator RA memakai bobot yang sama dengan MI pada setiap status periode', async () => {
-    const mi = await createMadrasah({ namaMadrasah: `${ns}-MI`, jenjang: 'MI', statusKepemilikan: 'Negeri', jumlahSiswa: 100, alamat: 'Alamat fixture' }, { userId: admin.id, ip: 'fixture-grp4' });
+    const mi = await createMadrasah({ nsm: nsmBaru(), namaMadrasah: `${ns}-MI`, jenjang: 'MI', statusKepemilikan: 'Negeri', jumlahSiswa: 100, alamat: 'Alamat fixture' }, { userId: admin.id, ip: 'fixture-grp4' });
     madrasahIds.push(mi.id);
     for (const periode of periods) {
       for (const m of [...ra, mi]) {
@@ -85,7 +90,7 @@ describe.skipIf(!dbGate())('Empat kelompok: RA, periode lama, migrasi dan ekspor
       for (const m of ra) expect(await calculateSkorMadrasah(m.id, periode.id)).toEqual(expected);
       const ranking = await calculateRanking('RA Negeri', periode.id);
       const rankedPair = ranking.filter((r) => ra.some((m) => m.id === r.madrasah.id));
-      expect(rankedPair.map((r) => r.madrasah.id)).toEqual([...ra].sort((a, b) => a.nomorMadrasah.localeCompare(b.nomorMadrasah)).map((m) => m.id));
+      expect(rankedPair.map((r) => r.madrasah.id)).toEqual([...ra].sort((a, b) => a.nsm.localeCompare(b.nsm)).map((m) => m.id));
       expect(rankedPair.map((r) => r.ranking)).toEqual([1, 2]);
       expect(new Set(rankedPair.map((r) => r.madrasah.statusKepemilikan)).size).toBe(2);
       expect(Object.keys(await calculateRankingAllGroups(periode.id))).toEqual(['RA', 'MI', 'MTs', 'MA']);
@@ -115,7 +120,7 @@ describe.skipIf(!dbGate())('Empat kelompok: RA, periode lama, migrasi dan ekspor
   });
 
   it('dry-run tidak menulis; apply mencakup nonaktif/kapitalisasi dan idempoten', async () => {
-    const stale = await prisma.madrasah.create({ data: { nomorMadrasah: `${ns}-stale`, namaMadrasah: `${ns}-stale`, slug: `${ns}-stale`, jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 10, alamat: 'Fixture', kelompok: 'MTS', deletedAt: new Date() } });
+    const stale = await prisma.madrasah.create({ data: { nsm: `${ns}-stale`, namaMadrasah: `${ns}-stale`, slug: `${ns}-stale`, jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 10, alamat: 'Fixture', kelompok: 'MTS', deletedAt: new Date() } });
     madrasahIds.push(stale.id);
     const before = await prisma.madrasah.findUnique({ where: { id: stale.id } });
     const auditBefore = await prisma.auditLog.findMany({ where: { action: 'migrate_kelompok_jenjang' }, select: { id: true } });

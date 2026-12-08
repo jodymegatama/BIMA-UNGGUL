@@ -22,16 +22,9 @@ const adminToken = () =>
 /** Body registrasi yang valid — tiap test hanya merusak satu field. */
 const registrasiValid = (email) => ({
   name: 'Auditor Uji',
+  nsm: '111235140001',
   email,
-  password: 'Uji12345',
   telepon: '081234567890',
-  madrasahData: {
-    nama: 'MI Negeri Uji',
-    jenjang: 'MI',
-    statusKepemilikan: 'Negeri',
-    alamat: 'Jl. Uji No. 1',
-    jumlahSiswa: 100,
-  },
 });
 
 describe('Auth — input tidak valid dibalas 4xx (bukan 500)', () => {
@@ -54,32 +47,7 @@ describe('Auth — input tidak valid dibalas 4xx (bukan 500)', () => {
     // validateEmail() (langkah 2) lebih dulu menolak: String({}) jadi "[object object]"
     // yang gagal EMAIL_RE. Kode berbeda dari INVALID_FIELD_TYPE tapi sama-sama 400 —
     // yang penting bukan 500.
-    expect(res.body.code).toBe('INVALID_EMAIL');
-  });
-
-  // Case 2: nama/alamat divalidasi lewat `nama.length` / `alamat.length` yang
-  // undefined untuk angka & objek, jadi lolos. Nama/alamat ikut tersimpan mentah di
-  // JSON madrasahData lalu baru meledak saat admin menyetujui akun.
-  it('register: madrasahData.nama berupa angka -> 400 INVALID_MADRASAH_DATA', async () => {
-    const body = registrasiValid(`uji.nama.${Date.now()}@madrasah.local`);
-    body.madrasahData.nama = 99999;
-    const res = await request(app).post('/api/auth/register').send(body).expect(400);
-    expect(res.body.code).toBe('INVALID_MADRASAH_DATA');
-  });
-
-  it('register: madrasahData.alamat berupa objek -> 400 INVALID_MADRASAH_DATA', async () => {
-    const body = registrasiValid(`uji.alamat.${Date.now()}@madrasah.local`);
-    body.madrasahData.alamat = { x: 1 };
-    const res = await request(app).post('/api/auth/register').send(body).expect(400);
-    expect(res.body.code).toBe('INVALID_MADRASAH_DATA');
-  });
-
-  it('register: madrasahData bukan objek -> 400 INVALID_MADRASAH_DATA', async () => {
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ ...registrasiValid(`uji.md.${Date.now()}@madrasah.local`), madrasahData: 'bukan objek' })
-      .expect(400);
-    expect(res.body.code).toBe('INVALID_MADRASAH_DATA');
+    expect(res.body.code).toBe('INVALID_FIELD_TYPE');
   });
 
   // Case 3: express.json() hanya mengisi req.body untuk Content-Type
@@ -108,7 +76,7 @@ describe('Auth — input tidak valid dibalas 4xx (bukan 500)', () => {
   it('login: password berupa angka -> 400 INVALID_CREDENTIALS_TYPE', async () => {
     const res = await request(app)
       .post('/api/auth/login')
-      .send({ email: 'operator.dummy@madrasah.local', password: 12345678 })
+      .send({ nsm: '111235140001', password: 12345678 })
       .expect(400);
     expect(res.body.code).toBe('INVALID_CREDENTIALS_TYPE');
   });
@@ -181,19 +149,18 @@ describe('Auth — logout tidak gagal gara-gara audit log', () => {
 describe('Error handler global — error Prisma dipetakan ke 4xx', () => {
   // P2003: madrasahId yang tidak ada. createAkun meneruskan nilai mentah ke
   // prisma.user.create(); dulu hasilnya 500 "Foreign key constraint failed".
-  it('POST /api/admin/akun dengan madrasahId asing -> 400 INVALID_REFERENCE', async () => {
+  it('POST /api/admin/akun dengan madrasahId asing -> 404 MADRASAH_NOT_FOUND', async () => {
     const res = await request(app)
       .post('/api/admin/akun')
       .set('Authorization', `Bearer ${adminToken()}`)
       .send({
         name: 'Uji Relasi',
-        email: `uji.relasi.${Date.now()}@madrasah.local`,
         password: 'Uji12345',
         role: 'operator',
         madrasahId: 99_999_999,
       })
-      .expect(400);
-    expect(res.body.code).toBe('INVALID_REFERENCE');
+      .expect(404);
+    expect(res.body.code).toBe('MADRASAH_NOT_FOUND');
   });
 });
 

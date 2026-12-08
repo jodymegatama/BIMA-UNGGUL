@@ -25,7 +25,7 @@ async function cleanup() {
     await prisma.bobotIndikator.deleteMany({ where: { periodeId: per.id } }).catch(() => {});
     await prisma.periodePenilaian.deleteMany({ where: { id: per.id } }).catch(() => {});
   }
-  await prisma.madrasah.deleteMany({ where: { nomorMadrasah: { startsWith: `BMU-${NS}` } } }).catch(() => {});
+  await prisma.madrasah.deleteMany({ where: { nsm: { startsWith: `${NS}` } } }).catch(() => {});
   await prisma.user.deleteMany({ where: { OR: [{ nip: { startsWith: NS } }, { email: { contains: '@test.local' } }] } }).catch(() => {});
   await prisma.auditLog.deleteMany({ where: { action: { contains: 'submission' }, ipAddress: ip } }).catch(() => {});
 }
@@ -63,7 +63,7 @@ async function setup() {
 
   const madrasah = await prisma.madrasah.create({
     data: {
-      nomorMadrasah: `BMU-${NS}-001`,
+      nsm: `${NS}-001`,
       namaMadrasah: `Madrasah ${NS} Utama`,
       jenjang: 'MI',
       statusKepemilikan: 'Negeri',

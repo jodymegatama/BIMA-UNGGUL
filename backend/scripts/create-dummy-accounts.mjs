@@ -69,7 +69,7 @@ let madrasah = await prisma.madrasah.findFirst();
 if (!madrasah) {
   madrasah = await prisma.madrasah.create({
     data: {
-      nomorMadrasah: 'BMU-999001',
+      nsm: '999999999001',
       namaMadrasah: 'MI Negeri Dummy',
       jenjang: 'MI',
       statusKepemilikan: 'Negeri',

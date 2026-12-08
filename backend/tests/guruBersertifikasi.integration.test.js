@@ -39,7 +39,7 @@ describe.skipIf(!dbGate())('guru bersertifikasi — pengajuan sampai laporan', (
     userIds.push(admin.id);
     await prisma.bobotIndikator.create({ data: { periodeId: periode.id, indikatorId: indikator.id, nilaiBobot: 10 } });
     for (const kelompok of ['RA', 'MI', 'MTs', 'MA']) {
-      const madrasah = await prisma.madrasah.create({ data: { nomorMadrasah: `${ns}-${kelompok}`, namaMadrasah: `${ns} ${kelompok}`, jenjang: kelompok, kelompok, statusKepemilikan: 'Swasta', jumlahSiswa: 100, alamat: 'Alamat fixture sertifikasi', slug: `${ns.toLowerCase()}-${kelompok.toLowerCase()}` } });
+      const madrasah = await prisma.madrasah.create({ data: { nsm: `${ns}-${kelompok}`, namaMadrasah: `${ns} ${kelompok}`, jenjang: kelompok, kelompok, statusKepemilikan: 'Swasta', jumlahSiswa: 100, alamat: 'Alamat fixture sertifikasi', slug: `${ns.toLowerCase()}-${kelompok.toLowerCase()}` } });
       madrasahIds.push(madrasah.id);
       const operator = await prisma.user.create({ data: { name: ns, email: `${ns}-${kelompok}@example.test`, password: 'fixture', role: 'operator', status: 'aktif', madrasahId: madrasah.id } });
       userIds.push(operator.id);

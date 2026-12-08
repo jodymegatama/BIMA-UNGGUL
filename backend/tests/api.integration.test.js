@@ -290,7 +290,7 @@ describe('Akun CRUD admin (create → delete + guard)', () => {
       name: 'Vit CRUD' + ts,
       email: `vitcrud${ts}@test.id`,
       password: 'testpass123',
-      role: 'operator',
+      role: 'admin',
     };
 
     const create = await request(app)
@@ -321,16 +321,17 @@ describe('Madrasah CRUD admin (create → update → soft/hard delete)', () => {
     expect(adminToken).toBeTruthy();
     const ts = Date.now();
     const nama = `MI Vit ${ts}`;
+    const nsmUji = `99${String(ts).slice(-10)}`;
 
     const c = await request(app)
       .post('/api/admin/madrasah')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ namaMadrasah: nama, jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 120, alamat: 'Jl. Uji 1' })
+      .send({ nsm: nsmUji, namaMadrasah: nama, jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 120, alamat: 'Jl. Uji 1' })
       .expect(201);
     const mid = c.body.data?.id;
     expect(mid).toBeTruthy();
-    expect(c.body.data?.nomorMadrasah).toMatch(/^BMU-\d{6}$/);
-    expect(c.body.data?.slug).toMatch(/^mi-vit-\d+$/);
+    expect(c.body.data?.nsm).toBe(nsmUji);
+    expect(c.body.data?.slug).toMatch(/^mi-vit-\d+-\d{12}$/);
     expect(c.body.data?.kelompok).toBe('MI');
 
     await request(app)

@@ -34,7 +34,7 @@ async function cleanup() {
     await prisma.bobotIndikator.deleteMany({ where: { periodeId: id } }).catch(() => {});
   }
   await prisma.periodePenilaian.deleteMany({ where: { id: { in: ids } } }).catch(() => {});
-  await prisma.madrasah.deleteMany({ where: { nomorMadrasah: { startsWith: `BMU-${NS}` } } }).catch(() => {});
+  await prisma.madrasah.deleteMany({ where: { nsm: { startsWith: `${NS}` } } }).catch(() => {});
   await prisma.user.deleteMany({ where: { email: { contains: '@e2e-rec.local' } } }).catch(() => {});
   await prisma.auditLog.deleteMany({ where: { action: 'reconcile_legacy_draft' } }).catch(() => {});
 }
@@ -62,7 +62,7 @@ async function setup() {
   });
   const madrasah = await prisma.madrasah.create({
     data: {
-      nomorMadrasah: `BMU-${NS}-001`, namaMadrasah: `Madrasah ${NS}`, jenjang: 'MI',
+      nsm: `${NS}-001`, namaMadrasah: `Madrasah ${NS}`, jenjang: 'MI',
       statusKepemilikan: 'Negeri', jumlahSiswa: 100, alamat: 'Jl E2E REC',
       slug: `madrasah-${NS.toLowerCase()}-${Date.now()}`, kelompok: 'MI',
     },
