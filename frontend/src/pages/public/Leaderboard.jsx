@@ -148,7 +148,9 @@ export default function Leaderboard() {
     return () => { ignore = true; };
   }, [kelompok, periodeId, periodesLoaded]);
 
-  const top3 = data.slice(0, 3);
+  // Podium hanya untuk madrasah yang sudah punya capaian disetujui Admin;
+  // slot sisanya dirender sebagai placeholder kosong oleh PodiumTop3.
+  const top3 = data.filter((r) => r.approved > 0).slice(0, 3);
   const hasApprovedData = data.some((r) => r.approved > 0);
   const timestamp = useMemo(() => {
     if (!hasApprovedData && !lastRecalc) return null; // belum ada pembaruan riil
@@ -328,9 +330,11 @@ export default function Leaderboard() {
                   <div className="mt-6">
                     <PodiumTop3 data={top3} />
                   </div>
-                  <div className="mt-4 flex items-center justify-center gap-2 text-[11px] font-bold text-pencil">
-                    <CheckCircle size={12} weight="fill" color="#58cc02" /> Klik nama untuk profil madrasah
-                  </div>
+                  {top3.length > 0 && (
+                    <div className="mt-4 flex items-center justify-center gap-2 text-[11px] font-bold text-pencil">
+                      <CheckCircle size={12} weight="fill" color="#58cc02" /> Klik nama untuk profil madrasah
+                    </div>
+                  )}
                 </div>
               </div>
 

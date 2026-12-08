@@ -10,7 +10,9 @@ import useTheme from '../../../hooks/useTheme';
 export default function LeaderboardChart({ data = [] }) {
   const { theme } = useTheme();
   const dark = theme === 'dark';
-  const top10 = data.slice(0, 10);
+  // Hanya madrasah dengan capaian disetujui Admin yang masuk grafik (konsisten dengan PodiumTop3)
+  const top10 = data.filter((d) => d.approved > 0).slice(0, 10);
+  const hasData = top10.length > 0;
   const categories = top10.map((d) => d.nama);
   const scores = top10.map((d) => d.skor);
 
@@ -88,7 +90,17 @@ export default function LeaderboardChart({ data = [] }) {
       </div>
 
       <div className="p-4 lg:p-5">
-        <LazyChart key={theme} options={options} series={series} type="bar" height={360} />
+        {hasData ? (
+          <LazyChart key={theme} options={options} series={series} type="bar" height={360} />
+        ) : (
+          <div className="h-[360px] rounded-[12px] border-2 border-dashed border-zinc-200 flex flex-col items-center justify-center text-center px-6">
+            <span className="w-12 h-12 rounded-full bg-zinc-50 border-2 border-zinc-100 flex items-center justify-center">
+              <ChartBar size={20} weight="regular" color="#d4d4d8" />
+            </span>
+            <div className="mt-3 text-[13px] font-black text-faded">Belum ada data</div>
+            <div className="mt-1 text-[11px] font-bold text-faded">Grafik terisi setelah ada capaian yang disetujui Admin</div>
+          </div>
+        )}
         <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-faded border-t-2 border-dashed border-zinc-100 pt-3">
           <Info size={14} weight="regular" color="#afafaf" />
           Tie-breaker: skor → jumlah approved → waktu capai skor → NSM ID. Grafik hanya visual; urutan tabel adalah sumber kebenaran.
