@@ -45,6 +45,7 @@ export default function TopBar({ periode: periodeProp = '—', onMenu }) {
       const arr = Array.isArray(data) ? data : (data.data || []);
       setItems(arr.map((n) => ({
         id: n.id,
+        tipe: n.tipe,
         judul: NOTIF_TITLE[n.tipe] || (n.tipe || 'Notifikasi'),
         desc: n.pesan || '',
         time: n.createdAt ? new Date(n.createdAt).toLocaleString('id-ID') : '',

@@ -80,3 +80,7 @@ graph.json
 
 # Data kredensial hasil distribusi (JANGAN di-commit)
 data-akun-*.csv
+
+# Data pribadi pengawas (nama + NIP = password awal). Repo publik: JANGAN di-commit.
+# Salin ke server, lalu: npm run db:import-pengawas -- <path-csv>
+backend/prisma/data/pengawas-binaan.csv

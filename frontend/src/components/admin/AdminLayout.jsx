@@ -5,8 +5,10 @@ import TopBar from './TopBar';
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { sharedFlight, getKey } from '../../lib/singleFlight';
+import { ADMIN_ZONE } from '../../constants/zones';
 
-export default function AdminLayout() {
+/** Shell panel Admin & Pengawas — beda zona hanya di prefix route/API dan menu (constants/zones). */
+export default function AdminLayout({ zone = ADMIN_ZONE }) {
   const [drawer, setDrawer] = useState(false);
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -20,7 +22,7 @@ export default function AdminLayout() {
   // memuat URL sama (Dashboard) → satu request. `refreshPending` yang dipanggil
   // setelah approve/reject sengaja TIDAK di-dedup (harus pasca-mutasi).
   const fetchPending = useCallback(async ({ dedupe = false } = {}) => {
-    const p = '/api/admin/validasi?status=menunggu&page=1&limit=1';
+    const p = `${zone.api}/validasi?status=menunggu&page=1&limit=1`;
     try {
       const res = dedupe
         ? await sharedFlight.run(getKey(p), () => apiFetch(p, { auth: true }))
@@ -30,13 +32,13 @@ export default function AdminLayout() {
       // gagal load → 0 (badge tersembunyi), layout tidak rusak
       setPendingValidasi(0);
     }
-  }, []);
+  }, [zone.api]);
 
   // Periode aktif untuk label Sidebar/TopBar — sharedFlight memakai URL yang sama
   // dengan Dashboard admin, jadi keduanya berbagi satu request saat konkuren.
   useEffect(() => {
     let ignore = false;
-    sharedFlight.run(getKey('/api/admin/periode'), () => apiFetch('/api/admin/periode', { auth: true }))
+    sharedFlight.run(getKey(zone.periodeUrl), () => apiFetch(zone.periodeUrl, { auth: true }))
       .then((res) => {
         if (ignore) return;
         const list = Array.isArray(res?.data) ? res.data : [];
@@ -45,7 +47,7 @@ export default function AdminLayout() {
       })
       .catch(() => {});
     return () => { ignore = true; };
-  }, []);
+  }, [zone.periodeUrl]);
 
   // Re-fetch badge: mount, ganti route, window focus, polling ringan
   useEffect(() => {
@@ -63,26 +65,26 @@ export default function AdminLayout() {
     <div className="min-h-[100dvh] bg-transparent flex">
       <aside className="hidden lg:flex w-[280px] shrink-0 sticky top-0 h-[100dvh] overflow-hidden">
         <div className="w-full">
-          <Sidebar admin={admin} periode={namaPeriode} pendingValidasi={pendingValidasi} />
+          <Sidebar zone={zone} admin={admin} periode={namaPeriode} pendingValidasi={pendingValidasi} />
         </div>
       </aside>
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/30" onClick={() => setDrawer(false)} />
           <div className="absolute left-0 top-0 bottom-0 w-[300px] bg-white shadow-float">
-            <Sidebar admin={admin} periode={namaPeriode} pendingValidasi={pendingValidasi} onNavigate={() => setDrawer(false)} />
+            <Sidebar zone={zone} admin={admin} periode={namaPeriode} pendingValidasi={pendingValidasi} onNavigate={() => setDrawer(false)} />
           </div>
         </div>
       )}
       <div className="flex-1 flex flex-col min-w-0 min-h-[100dvh]">
-        <TopBar onMenu={() => setDrawer(true)} periode={namaPeriode} />
+        <TopBar zone={zone} onMenu={() => setDrawer(true)} periode={namaPeriode} />
         <main className="flex-1 p-4 lg:p-6 bg-transparent">
           <div className="max-w-[1100px] mx-auto">
             <Outlet context={{ refreshPending: fetchPending }} />
           </div>
         </main>
         <footer className="h-9 flex items-center justify-between px-4 lg:px-6 border-t-2 border-zinc-100 bg-white text-[11px] font-bold text-faded">
-          <span>BIMA UNGGUL • Admin</span>
+          <span>BIMA UNGGUL • {zone.label}</span>
           <span className="hidden sm:inline">Sek. Pendma • Kankemenag Kab. Pasuruan</span>
         </footer>
       </div>

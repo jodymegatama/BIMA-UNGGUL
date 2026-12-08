@@ -29,7 +29,7 @@ import { dbGate } from './helpers/dbGate.js';
  * kalau ada router ke-6 ditambahkan, test ini GAGAL dan daftar prefix di sini
  * diisi ulang, bukan diam-diam melewatkan route baru.
  */
-const MOUNT_PREFIX = ['/api/auth', '/api/operator', '/api/admin', '/api/notifications', '/api'];
+const MOUNT_PREFIX = ['/api/auth', '/api/operator', '/api/admin', '/api/pengawas', '/api/notifications', '/api'];
 
 /**
  * Route yang boleh membalas 5xx untuk input rusak, dengan alasannya.

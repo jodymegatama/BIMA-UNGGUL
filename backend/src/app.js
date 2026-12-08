@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.routes.js';
 import operatorRoutes from './routes/operator.routes.js';
 import notificationRoutes from './routes/notification.routes.js';
 import adminRoutes from './routes/admin.routes.js';
+import pengawasRoutes from './routes/pengawas.routes.js';
 import publicRoutes from './routes/public.routes.js';
 
 const app = express();
@@ -28,6 +29,17 @@ const loginLimiter = rateLimit({
   max: 5, // maks 5 percobaan GAGAL per window per IP
   skipSuccessfulRequests: true, // login sukses tidak dihitung — hanya gagal
   message: { error: 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Pendaftaran publik: setiap daftar membuat akun menunggu + notifikasi ke semua admin,
+// jadi dibatasi per IP agar tidak bisa dibanjiri. 10/jam memberi ruang beberapa
+// operator mendaftar dari jaringan kantor/sekolah yang sama.
+const registerLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 jam
+  limit: 10,
+  message: { error: 'Terlalu banyak pendaftaran dari jaringan ini. Coba lagi dalam 1 jam.', code: 'TOO_MANY_REGISTRATIONS' },
   standardHeaders: true,
   legacyHeaders: false,
 });
@@ -59,9 +71,11 @@ app.use(cookieParser());
 
 // 4. Routes — loginLimiter WAJIB sebelum authRoutes (middleware dieksekusi berurutan)
 app.use('/api/auth/login', loginLimiter);
+app.use('/api/auth/register', registerLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/operator', operatorRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/pengawas', pengawasRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api', publicRoutes);
 

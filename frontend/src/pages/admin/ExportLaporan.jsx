@@ -6,7 +6,8 @@ import { API_BASE } from '../../lib/api';
 import { sharedFlight, getKey } from '../../lib/singleFlight';
 import { KELOMPOKS, kelompokLabel } from '../../constants/indikator';
 
-export default function ExportLaporan() {
+/** Admin: semua madrasah. Pengawas: apiBase /api/pengawas → hanya madrasah binaan (peringkat tetap peringkat kabupaten). */
+export default function ExportLaporan({ apiBase = '/api/admin', periodeUrl = '/api/admin/periode' }) {
   const { token } = useAuth();
   const [periodes, setPeriodes] = useState([]);
   const [periode, setPeriode] = useState('');
@@ -19,14 +20,14 @@ export default function ExportLaporan() {
   // sama, jadi dedup aman dan memakai request yang sama dengan AdminLayout/Dashboard.
   useEffect(() => {
     if (!token) return;
-    sharedFlight.run(getKey('/api/admin/periode'), () => apiFetch('/api/admin/periode', { auth: true })).then((res) => {
+    sharedFlight.run(getKey(periodeUrl), () => apiFetch(periodeUrl, { auth: true })).then((res) => {
       const list = Array.isArray(res) ? res : (res.data || []);
       const mapped = list.map((p) => ({ id: p.id, nama: p.namaPeriode || p.nama, status: p.status }));
       setPeriodes(mapped);
       // functional update: tak perlu baca `periode` -> bebas dari exhaustive-deps
-      setPeriode((cur) => cur || String(mapped[0].id));
+      setPeriode((cur) => cur || (mapped[0] ? String(mapped[0].id) : ''));
     }).catch(()=>{});
-  }, [token]);
+  }, [token, periodeUrl]);
 
   const triggerDownload = async (type) => {
     if (!periode) { setErr('Pilih periode dulu'); return; }
@@ -37,7 +38,7 @@ export default function ExportLaporan() {
       const ext = isPdf ? 'pdf' : 'xlsx';
       const params = new URLSearchParams({ periodeId: periode });
       if (kelompok) params.set('kelompok', kelompok);
-      const url = `/api/admin/export/${isPdf ? 'pdf' : 'excel'}?${params.toString()}`;
+      const url = `${apiBase}/export/${isPdf ? 'pdf' : 'excel'}?${params.toString()}`;
       // Use fetch with blob handling
       const headers = {};
       if (token) headers.Authorization = `Bearer ${token}`;

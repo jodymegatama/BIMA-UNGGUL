@@ -11,7 +11,9 @@ import { StatusUser } from '@prisma/client';
 import { recordAuditLog } from './auditService.js';
 import bcrypt from 'bcryptjs';
 
-export async function listAkun({ status, q, page='1', limit='20' }) {
+const ROLES = ['operator', 'pengawas', 'admin'];
+
+export async function listAkun({ status, role, q, page='1', limit='20' }) {
   let p = parseInt(page,10); let l = parseInt(limit,10);
   if (!Number.isFinite(p)||p<1) p=1; if(!Number.isFinite(l)||l<1) l=20; if(l>100) l=100;
   const where = {};
@@ -19,26 +21,33 @@ export async function listAkun({ status, q, page='1', limit='20' }) {
   // PrismaClientValidationError yang berakhir sebagai 500.
   const statusFilter = parseEnumParam(status, StatusUser, 'status');
   if (statusFilter) where.status = statusFilter;
+  if (role !== undefined && role !== '') {
+    if (!ROLES.includes(role)) throw new HttpError(400,'INVALID_ROLE','role harus operator/pengawas/admin');
+    where.role = role;
+  }
   if (q && String(q).trim()) {
     const kw = String(q).trim();
     where.OR = [{ nip:{contains:kw}},{ name:{contains:kw}},{ email:{contains:kw}},{ madrasah:{ nsm:{contains:kw} } }];
   }
   const [data,total]=await Promise.all([
-    prisma.user.findMany({ where, select:{ id:true,nip:true,name:true,email:true,role:true,status:true,madrasahId:true,createdAt:true, mustChangePassword:true, madrasah:{select:{id:true,nsm:true,namaMadrasah:true}}}, orderBy:{createdAt:'desc'}, skip:(p-1)*l, take:l }),
+    prisma.user.findMany({ where, select:{ id:true,nip:true,name:true,email:true,role:true,status:true,madrasahId:true,createdAt:true, mustChangePassword:true, madrasah:{select:{id:true,nsm:true,namaMadrasah:true,jenjang:true,statusKepemilikan:true}}, _count:{select:{madrasahBinaan:true}}}, orderBy:{createdAt:'desc'}, skip:(p-1)*l, take:l }),
     prisma.user.count({where}),
   ]);
   return { data, total, page:p, limit:l };
 }
 
 export async function createAkun({ nip,name,email,password,role='operator', madrasahId }, { userId, ip }) {
-  // Operator: login via NSM madrasah (nip tidak dipakai). Admin: nip wajib (login via nip).
+  // Operator: login via NSM madrasah (nip tidak dipakai). Admin & pengawas: nip wajib (login via nip).
+  if (!ROLES.includes(role)) throw new HttpError(400,'INVALID_ROLE','role harus operator/pengawas/admin');
   const isOperator = role === 'operator';
+  const isPengawas = role === 'pengawas';
   if (!name) throw new HttpError(400,'MISSING_FIELDS','name wajib');
-  if (!isOperator && !nip) throw new HttpError(400,'MISSING_FIELDS','nip wajib untuk role admin');
+  if (!isOperator && !nip) throw new HttpError(400,'MISSING_FIELDS','nip wajib untuk role admin/pengawas');
   if (typeof name!=='string'||(email!==undefined&&email!==null&&typeof email!=='string')||typeof role!=='string'
       ||(nip!==undefined&&typeof nip!=='string')||(password!==undefined&&typeof password!=='string')) {
     throw new HttpError(400,'INVALID_FIELD_TYPE','name, email, role, dan password harus berupa teks');
   }
+  if (!isOperator && !/^\d{8,18}$/.test(nip)) throw new HttpError(400,'INVALID_NIP','NIP harus 8–18 digit angka');
 
   const emailNorm = email ? String(email).trim().toLowerCase() : null;
   if (emailNorm && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) throw new HttpError(400,'INVALID_EMAIL','Format email tidak valid');
@@ -62,13 +71,14 @@ export async function createAkun({ nip,name,email,password,role='operator', madr
     if (exists) throw new HttpError(409,'DUPLICATE','NIP sudah terdaftar');
   }
 
-  // Operator: password awal = NSM dan wajib diganti saat login pertama.
-  const initialPassword = isOperator ? (password && password.trim() ? password : madrasah.nsm) : password;
+  // Operator: password awal = NSM; pengawas: password awal = NIP. Keduanya wajib ganti saat login pertama.
+  const fallback = isOperator ? madrasah.nsm : isPengawas ? nip : null;
+  const initialPassword = password && password.trim() ? password : fallback;
   if (!initialPassword) throw new HttpError(400,'MISSING_FIELDS','password wajib untuk role admin');
   if (String(initialPassword).length < 8) throw new HttpError(400,'WEAK_PASSWORD','Password minimal 8 karakter');
 
   const hash = await bcrypt.hash(String(initialPassword), 10);
-  const created = await prisma.user.create({ data:{ nip: isOperator ? null : nip, name, email: emailNorm, password:hash, role, status:'aktif', madrasahId: isOperator ? madrasah.id : (madrasahId ? parseInt(madrasahId,10): null), mustChangePassword: isOperator } , select:{id:true,nip:true,name:true,email:true,role:true,status:true,madrasahId:true,createdAt:true,mustChangePassword:true}});
+  const created = await prisma.user.create({ data:{ nip: isOperator ? null : nip, name, email: emailNorm, password:hash, role, status:'aktif', madrasahId: isOperator ? madrasah.id : (role === 'admin' && madrasahId ? parseInt(madrasahId,10) : null), mustChangePassword: isOperator || isPengawas } , select:{id:true,nip:true,name:true,email:true,role:true,status:true,madrasahId:true,createdAt:true,mustChangePassword:true}});
   await recordAuditLog({ userId, action:'create_account', entity:'User', entityId:created.id, dataSesudah:created, ipAddress:ip});
   return created;
 }
@@ -97,7 +107,12 @@ export async function updateAkun(id, patch, { userId, ip }) {
     data.email = emailVal;
   }
   if (patch.role!==undefined) {
-    if (!['operator','admin'].includes(patch.role)) throw new HttpError(400,'INVALID_ROLE','role harus operator/admin');
+    if (!ROLES.includes(patch.role)) throw new HttpError(400,'INVALID_ROLE','role harus operator/pengawas/admin');
+    if (existing.role === 'pengawas' && patch.role !== 'pengawas') {
+      // Madrasah.pengawasId akan menunjuk akun non-pengawas — lepas binaan dulu.
+      const binaan = await prisma.madrasah.count({ where:{ pengawasId: uid } });
+      if (binaan) throw new HttpError(409,'HAS_BINAAN',`Pengawas masih punya ${binaan} madrasah binaan; pindahkan dulu di Data Madrasah`);
+    }
     data.role = patch.role;
   }
   if (patch.status!==undefined) {

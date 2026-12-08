@@ -93,6 +93,63 @@ export function computeSkorBreakdown(items, bobots) {
   };
 }
 
+const round2 = (n) => Math.round(n * 100) / 100;
+
+/** Teks singkat aturan bobot yang berlaku untuk 1 item (ditampilkan ke validator). */
+export function describeBobot(item, bobot) {
+  if (!bobot) return null;
+  const tipe = item.indikator?.tipeFormula;
+  if (tipe === 'per_capaian') return `${bobot.nilaiBobot ?? 0} poin per capaian`;
+  if (tipe === 'per_tingkat_wilayah') return `Tingkat ${item.tingkatWilayah || '-'}: ${bobot.bobotTingkatWilayah?.[item.tingkatWilayah] ?? 0} poin`;
+  if (tipe === 'per_jenjang') return `${String(item.jenjangPendidikan || '-').toUpperCase()}: ${bobot.bobotJenjang?.[item.jenjangPendidikan] ?? 0} poin × jumlah lulusan`;
+  if (tipe === 'persentase') return `Persentase × ${bobot.nilaiBobot ?? 0}`;
+  return null;
+}
+
+/**
+ * Pratinjau skor 1 submission — memakai computeSkorBreakdown (rumus & bobot yang sama dengan leaderboard).
+ * Kontribusi = skor indikator (capaian disetujui lain + item ini) − skor indikator (tanpa item ini),
+ * untuk madrasah & periode item. Item yang sudah disetujui → kontribusinya saat ini.
+ * Persentase bisa negatif (rasio gabungan turun).
+ * @param {object} item - SubmissionItem + indikator
+ * @param {Array} approved - SubmissionItem disetujui (include indikator) madrasah+periode yang sama
+ * @param {Array} bobots - BobotIndikator periode item
+ * @returns {{ delta: number, sebelum: number, sesudah: number, aturan: string|null, tanpaBobot: boolean }}
+ */
+export function previewSkorItem(item, approved, bobots) {
+  const base = approved.filter((a) => a.id !== item.id && a.indikatorId === item.indikatorId);
+  const bobot = bobots.find((b) => b.indikatorId === item.indikatorId) || null;
+  const slug = item.indikator.slug;
+  const sebelum = round2(computeSkorBreakdown(base, bobots).breakdown[slug] || 0);
+  const sesudah = round2(computeSkorBreakdown([...base, item], bobots).breakdown[slug] || 0);
+  return { delta: round2(sesudah - sebelum), sebelum, sesudah, aturan: describeBobot(item, bobot), tanpaBobot: !bobot };
+}
+
+/**
+ * Tempelkan `skorPreview` ke setiap baris antrean (batch: 2 query untuk seluruh halaman).
+ * @param {Array} rows - SubmissionItem + indikator (tipeFormula, slug)
+ */
+export async function attachSkorPreview(rows, client = prisma) {
+  if (!rows.length) return rows;
+  const madrasahIds = [...new Set(rows.map((r) => r.madrasahId))];
+  const periodeIds = [...new Set(rows.map((r) => r.periodeId))];
+  const [approved, bobots] = await Promise.all([
+    client.submissionItem.findMany({
+      where: { madrasahId: { in: madrasahIds }, periodeId: { in: periodeIds }, status: 'disetujui', deletedAt: null },
+      include: { indikator: true },
+    }),
+    client.bobotIndikator.findMany({ where: { periodeId: { in: periodeIds } } }),
+  ]);
+  return rows.map((r) => ({
+    ...r,
+    skorPreview: previewSkorItem(
+      r,
+      approved.filter((a) => a.madrasahId === r.madrasahId && a.periodeId === r.periodeId),
+      bobots.filter((b) => b.periodeId === r.periodeId),
+    ),
+  }));
+}
+
 /**
  * Calculate total skor 1 madrasah untuk 1 periode (public detail / operator)
  * @param {number} madrasahId - ID Madrasah

@@ -2,7 +2,8 @@ import { useEffect, useState, useCallback } from 'react';
 import { Bell, CheckCircle, Clock, XCircle, FileText, ArrowLeft } from 'phosphor-react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../lib/api';
-import { fetchNotificationsRaw } from '../../lib/notifications';
+import { fetchNotificationsRaw, notifLink } from '../../lib/notifications';
+import { ADMIN_ZONE, NOTIF_TITLE } from '../../constants/zones';
 
 const iconMap = {
   disetujui: { Icon: CheckCircle, color: '#58cc02' },
@@ -11,16 +12,8 @@ const iconMap = {
   draft: { Icon: FileText, color: '#afafaf' },
 };
 
-const NOTIF_TITLE = {
-  account_approved: 'Akun disetujui',
-  submission_approved: 'Capaian Disetujui',
-  submission_rejected: 'Capaian Ditolak',
-  submission_revoked: 'Capaian Dicabut',
-  delete_request_approved: 'Permintaan Hapus Disetujui',
-  delete_request_rejected: 'Permintaan Hapus Ditolak',
-};
 
-export default function NotifikasiAdmin() {
+export default function NotifikasiAdmin({ zone = ADMIN_ZONE }) {
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -80,12 +73,8 @@ export default function NotifikasiAdmin() {
 
   const handleItemClick = (item) => {
     handleRead(item.id);
-    // Navigate ke halaman relevan berdasarkan tipe notifikasi
-    if (item.tipe?.includes('submission') || item.tipe?.includes('delete_request')) {
-      navigate('/admin/validasi');
-    } else if (item.tipe?.includes('account')) {
-      navigate('/admin/akun');
-    }
+    const to = notifLink(item.tipe, zone.base); // halaman relevan berdasarkan tipe notifikasi
+    if (to) navigate(to);
   };
 
   const filtered = filter === 'unread' ? items.filter((i) => !i.read) : items;
@@ -97,7 +86,7 @@ export default function NotifikasiAdmin() {
       <div className="flex items-center justify-between gap-4 px-4 py-4 border-b-2 border-zinc-100">
         <div className="flex items-center gap-3 min-w-0">
           <button
-            onClick={() => navigate('/admin')}
+            onClick={() => navigate(zone.base)}
             className="w-9 h-9 rounded-[12px] border-2 border-zinc-200 flex items-center justify-center hover:bg-zinc-50 active:translate-y-[1px]"
             aria-label="Kembali"
           >

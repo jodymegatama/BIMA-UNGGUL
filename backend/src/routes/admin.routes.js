@@ -14,6 +14,7 @@ import * as madrasahController from '../controllers/admin/madrasahController.js'
 import * as accountController from '../controllers/admin/accountController.js';
 import * as exportController from '../controllers/admin/exportController.js';
 import * as auditLogController from '../controllers/admin/auditLogController.js';
+import * as pengawasService from '../services/pengawasService.js';
 
 const router = express.Router();
 
@@ -66,5 +67,8 @@ router.get('/export/excel', exportController.excel);
 
 // Audit log
 router.get('/audit-log', auditLogController.list);
+
+// Pengawas: monitoring kinerja + sumber dropdown penugasan madrasah
+router.get('/pengawas', async (req, res) => { res.json(await pengawasService.listPengawasMonitoring()); });
 
 export default router;

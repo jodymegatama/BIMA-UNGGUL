@@ -10,6 +10,7 @@ export default function ProtectedRoute({ role, children }) {
     // role mismatch -> redirect by actual role
     if (userRole === 'admin') return <Navigate to="/admin" replace />;
     if (userRole === 'operator') return <Navigate to="/operator" replace />;
+    if (userRole === 'pengawas') return <Navigate to="/pengawas" replace />;
     return <Navigate to="/login" replace />;
   }
   return children;

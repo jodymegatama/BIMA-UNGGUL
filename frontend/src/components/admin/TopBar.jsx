@@ -5,30 +5,13 @@ import NotificationDropdown from '../shared/NotificationDropdown';
 import ThemeToggle from '../shared/ThemeToggle';
 import { apiFetch } from '../../lib/api';
 import { fetchNotificationsRaw } from '../../lib/notifications';
+import { ADMIN_ZONE, NOTIF_TITLE } from '../../constants/zones';
 
-const titleMap = {
-  '/admin': 'Dashboard',
-  '/admin/validasi': 'Antrian Validasi',
-  '/admin/periode': 'Manajemen Periode',
-  '/admin/bobot': 'Konfigurasi Bobot',
-  '/admin/akun': 'Manajemen Akun & Madrasah',
-  '/admin/laporan': 'Laporan / Export',
-};
 
-// Judul ramah untuk tipe notifikasi (PRD §12)
-const NOTIF_TITLE = {
-  account_approved: 'Akun disetujui',
-  submission_approved: 'Capaian Disetujui',
-  submission_rejected: 'Capaian Ditolak',
-  submission_revoked: 'Capaian Dicabut',
-  delete_request_approved: 'Permintaan Hapus Disetujui',
-  delete_request_rejected: 'Permintaan Hapus Ditolak',
-};
-
-export default function TopBar({ periode = '2026/2027', onMenu }) {
+export default function TopBar({ periode = '2026/2027', onMenu, zone = ADMIN_ZONE }) {
   const { pathname } = useLocation();
   // handle detail pages like /admin/validasi/:id
-  const title = titleMap[pathname] || (pathname.startsWith('/admin/validasi') ? 'Antrian Validasi' : 'Admin');
+  const title = zone.titles[pathname] || (pathname.startsWith(`${zone.base}/validasi`) ? 'Antrian Validasi' : zone.label);
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState([]);
   const notifCount = items.filter((i) => !i.read).length;
@@ -41,6 +24,7 @@ export default function TopBar({ periode = '2026/2027', onMenu }) {
       const arr = Array.isArray(data) ? data : (data.data || []);
       setItems(arr.map((n) => ({
         id: n.id,
+        tipe: n.tipe,
         judul: NOTIF_TITLE[n.tipe] || (n.tipe || 'Notifikasi'),
         desc: n.pesan || '',
         time: n.createdAt ? new Date(n.createdAt).toLocaleString('id-ID') : '',
@@ -81,8 +65,8 @@ export default function TopBar({ periode = '2026/2027', onMenu }) {
           <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-faded">
             <Link to="/" className="hover:text-charcoal">Beranda</Link>
             <CaretRight size={10} weight="bold" />
-            <span className="text-charcoal">Admin</span>
-            {pathname !== '/admin' && (
+            <span className="text-charcoal">{zone.label}</span>
+            {pathname !== zone.base && (
               <>
                 <CaretRight size={10} weight="bold" />
                 <span className="text-charcoal truncate">{title}</span>

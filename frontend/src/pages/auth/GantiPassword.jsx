@@ -22,7 +22,9 @@ export default function GantiPassword() {
   if (!isAuthenticated) return <Navigate to="/login" replace />;
 
   const forced = Boolean(user?.mustChangePassword);
-  const homePath = user?.role === 'admin' ? '/admin' : '/operator';
+  const homePath = { admin: '/admin', pengawas: '/pengawas' }[user?.role] || '/operator';
+  // Password awal: operator = NSM, pengawas = NIP (import-pengawas-binaan)
+  const idAwal = user?.role === 'pengawas' ? 'NIP' : 'NSM';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -71,7 +73,7 @@ export default function GantiPassword() {
         </h1>
         <p className="text-[13px] leading-5 font-medium text-pencil mt-2">
           {forced
-            ? 'Password awal akun operator sama dengan NSM. Demi keamanan, ganti dulu sebelum melanjutkan.'
+            ? `Password awal akun ${user?.role === 'pengawas' ? 'pengawas' : 'operator'} sama dengan ${idAwal}. Demi keamanan, ganti dulu sebelum melanjutkan.`
             : 'Masukkan password saat ini lalu password baru.'}
           {user?.nsm ? (
             <>
@@ -97,7 +99,7 @@ export default function GantiPassword() {
 
           <div>
             <label htmlFor="current" className="block text-[12px] font-black tracking-wide text-charcoal uppercase">
-              {forced ? 'Password awal (NSM)' : 'Password saat ini'}
+              {forced ? `Password awal (${idAwal})` : 'Password saat ini'}
             </label>
             <div className="relative mt-1.5">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-pencil">
@@ -109,7 +111,7 @@ export default function GantiPassword() {
                 autoComplete="current-password"
                 value={current}
                 onChange={(e) => setCurrent(e.target.value)}
-                placeholder={forced ? 'Masukkan NSM Anda' : 'Password saat ini'}
+                placeholder={forced ? `Masukkan ${idAwal} Anda` : 'Password saat ini'}
                 className={inputCls}
               />
               <button type="button" onClick={() => setShowCurrent((v) => !v)} aria-label="Tampilkan password" className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full hover:bg-zinc-50 flex items-center justify-center text-pencil">

@@ -47,6 +47,6 @@ describe('ValidasiFilterBar — chip kelompok', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
 
-    expect(onChange).toHaveBeenCalledWith({ status: 'Menunggu', indikator: 'Semua', periode: '2026/2027', q: '', kelompok: 'Semua' });
+    expect(onChange).toHaveBeenCalledWith({ status: 'Menunggu', indikator: 'Semua', periode: 'Semua', q: '', kelompok: 'Semua' });
   });
 });

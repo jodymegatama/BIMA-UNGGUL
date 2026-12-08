@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fetchNotifications, fetchNotificationsRaw } from './notifications.js';
+import { fetchNotifications, fetchNotificationsRaw, notifLink } from './notifications.js';
 import { sharedFlight } from './singleFlight';
 import { apiFetch } from './api';
 
@@ -47,5 +47,18 @@ describe('lib/notifications', () => {
     await fetchNotifications();
     await fetchNotifications();
     expect(apiFetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('notifLink', () => {
+  it('memetakan tipe notifikasi ke halaman per zona', () => {
+    expect(notifLink('submission_baru', '/pengawas')).toBe('/pengawas/validasi');
+    expect(notifLink('submission_baru', '/admin')).toBe('/admin/validasi');
+    expect(notifLink('delete_request_baru', '/admin')).toBe('/admin/hapus-data');
+    expect(notifLink('account_registered', '/admin')).toBe('/admin/akun');
+    expect(notifLink('account_registered', '/pengawas')).toBeNull();
+    expect(notifLink('submission_rejected', '/operator')).toBe('/operator/riwayat');
+    expect(notifLink('delete_request_approved', '/operator')).toBe('/operator/hapus-data');
+    expect(notifLink('account_approved', '/operator')).toBeNull();
   });
 });

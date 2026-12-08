@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../../lib/api';
 import { X, Buildings } from 'phosphor-react';
 import { JENJANG_OPTIONS, kelompokLabel } from '../../constants/indikator';
 
@@ -19,6 +20,18 @@ export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
   const [siswa, setSiswa] = useState(initial?.jumlahSiswa != null ? String(initial.jumlahSiswa) : '');
   const [alamat, setAlamat] = useState(initial?.alamat ?? '');
   const [err, setErr] = useState({});
+  const [pengawasId, setPengawasId] = useState(initial?.pengawasId != null ? String(initial.pengawasId) : '');
+  const [pengawasList, setPengawasList] = useState([]);
+
+  // Penugasan pengawas hanya di mode edit (madrasah baru ditugaskan setelah dibuat).
+  useEffect(() => {
+    if (!isEdit) return undefined;
+    let ignore = false;
+    apiFetch('/api/admin/pengawas', { auth: true })
+      .then((res) => { if (!ignore) setPengawasList((res.data || []).filter((p) => p.status === 'aktif')); })
+      .catch(() => {});
+    return () => { ignore = true; };
+  }, [isEdit]);
 
   const handle = () => {
     const e = {};
@@ -35,13 +48,14 @@ export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
       statusKepemilikan: kepemilikan,
       jumlahSiswa: n,
       alamat: alamat.trim(),
+      ...(isEdit ? { pengawasId: pengawasId ? Number(pengawasId) : null } : {}),
     });
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <div className="relative w-full max-w-[540px] rounded-[16px] border-2 border-zinc-200 bg-white shadow-float overflow-hidden">
+      <div className="relative w-full max-w-[540px] max-h-[90dvh] overflow-auto rounded-[16px] border-2 border-zinc-200 bg-white shadow-float">
         <div className="h-12 px-5 flex items-center justify-between border-b-2 border-zinc-100 bg-zinc-50/60">
           <h3 className="font-display font-black text-[15px] text-charcoal">{isEdit ? 'Edit Madrasah' : 'Tambah Madrasah'}</h3>
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-white border-2 border-zinc-200 flex items-center justify-center hover:bg-zinc-50 hover:border-zinc-300 active:translate-y-[1px] transition"><X size={14} weight="bold" /></button>
@@ -130,6 +144,23 @@ export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
               />
             </div>
           </div>
+
+          {isEdit && (
+            <div>
+              <label htmlFor="madrasah-pengawas" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Pengawas Pembina</label>
+              <select
+                id="madrasah-pengawas" name="pengawasId" value={pengawasId}
+                onChange={(e) => setPengawasId(e.target.value)}
+                className="mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 focus:border-ink focus:ring-zinc-200"
+              >
+                <option value="">— Tanpa pengawas (divalidasi Admin) —</option>
+                {pengawasId && !pengawasList.some((p) => String(p.id) === pengawasId) && (
+                  <option value={pengawasId}>{initial?.pengawas?.name || `Pengawas #${pengawasId}`}</option>
+                )}
+                {pengawasList.map((p) => <option key={p.id} value={String(p.id)}>{p.name} • {p.binaan} binaan</option>)}
+              </select>
+            </div>
+          )}
 
           <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 flex gap-2">
             <Buildings size={16} weight="regular" color="#777777" className="shrink-0 mt-0.5" />

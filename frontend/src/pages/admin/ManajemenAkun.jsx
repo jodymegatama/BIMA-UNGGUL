@@ -5,8 +5,17 @@ import { sharedFlight, getKey } from '../../lib/singleFlight';
 import { useAuth } from '../../context/AuthContext';
 import AkunForm from '../../components/admin/AkunForm';
 import MadrasahTable from '../../components/admin/MadrasahTable';
+import BinaanModal from '../../components/admin/BinaanModal';
 
 const tabs = ['Semua', 'Menunggu', 'Aktif', 'Nonaktif'];
+
+// Section = role akun yang dikelola; 'madrasah' = data master madrasah.
+const SECTIONS = [
+  { key: 'operator', label: 'Operator Madrasah', note: <>Approve mengaktifkan akun operator yang sudah terhubung ke <b>NSM</b>. Password awal = NSM dan wajib diganti saat login pertama.</> },
+  { key: 'pengawas', label: 'Pengawas Madrasah', note: <>Pengawas login dengan <b>NIP</b>. Password awal = NIP dan wajib diganti saat login pertama. Atur madrasah binaan lewat tombol <b>Binaan</b> di tiap baris.</> },
+  { key: 'admin', label: 'Admin Pendma', note: <>Admin Seksi Pendma login dengan <b>NIP</b> dan punya akses penuh ke seluruh madrasah.</> },
+  { key: 'madrasah', label: 'Data Madrasah' },
+];
 
 const statusBadge = {
   Menunggu: 'bg-amber-100 border-amber-200 text-amber-900',
@@ -22,7 +31,10 @@ function mapStatus(s) {
 export default function ManajemenAkun() {
   const { token, user } = useAuth();
   const myId = user?.id;
-  const [section, setSection] = useState('akun'); // 'akun' | 'madrasah'
+  const [section, setSection] = useState('operator'); // role akun | 'madrasah'
+  const isAkun = section !== 'madrasah';
+  const sectionInfo = SECTIONS.find((x) => x.key === section);
+  const pickSection = (k) => { setSection(k); setPage(1); setActiveTab('Semua'); };
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('Semua');
@@ -32,6 +44,7 @@ export default function ManajemenAkun() {
   const [total, setTotal] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [editRow, setEditRow] = useState(null);
+  const [binaanOf, setBinaanOf] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleteErr, setDeleteErr] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -41,10 +54,11 @@ export default function ManajemenAkun() {
   // StrictMode double-effect). Muat ulang setelah approve/nonaktif/aktif/create/
   // edit akun sengaja lewat jalur segar agar membaca kondisi pasca-mutasi.
   const fetchRows = useCallback(async ({ dedupe = false } = {}) => {
-    if (!token) { setLoading(false); return; }
+    if (!token || !isAkun) { setLoading(false); return; }
     setLoading(true);
     try {
       const p = new URLSearchParams();
+      p.set('role', section);
       if (activeTab !== 'Semua') p.set('status', activeTab.toLowerCase());
       if (q.trim()) p.set('q', q.trim());
       p.set('page', String(page));
@@ -65,6 +79,7 @@ export default function ManajemenAkun() {
         statusKepemilikan: r.madrasah?.statusKepemilikan || r.statusKepemilikan || '-',
         status: mapStatus(r.status),
         bmuId: r.madrasah?.nsm || r.bmuId || null,
+        binaan: r._count?.madrasahBinaan ?? 0,
         _raw: r,
       }));
       setRows(mapped);
@@ -72,7 +87,7 @@ export default function ManajemenAkun() {
     } catch {
       // keep empty
     } finally { setLoading(false); }
-  }, [token, activeTab, q, page]);
+  }, [token, activeTab, q, page, section, isAkun]);
 
   useEffect(() => { fetchRows({ dedupe: true }); /* eslint-disable-line react-hooks/set-state-in-effect -- async fn; setState di promise callback (docs: eslint-react) */ }, [fetchRows]);
 
@@ -151,37 +166,33 @@ export default function ManajemenAkun() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display font-black tracking-[-0.02em] text-[20px] lg:text-[24px] leading-none text-charcoal">Manajemen Akun & Madrasah</h1>
-          <p className="text-[12px] font-medium text-pencil mt-1">Kelola akun operator/admin dan data madrasah dalam satu halaman.</p>
+          <p className="text-[12px] font-medium text-pencil mt-1">Kelola akun operator, pengawas, admin, dan data madrasah dalam satu halaman.</p>
         </div>
         {/* Segmented Data Akun/Data Madrasah — seleksi di onPointerDown (pola
             IndikatorTabs): berganti section menukar seluruh tabel, dan swap DOM itu
             bisa menelan klik yang belum selesai. Keyboard tetap onClick. */}
-        <div className="flex gap-2 bg-zinc-100 border-2 border-zinc-200 rounded-full p-1">
-          <button
-            onPointerDown={(e) => { if (e.pointerType !== 'keyboard') setSection('akun'); }}
-            onClick={(e) => { if (e.detail === 0) setSection('akun'); }}
-            className={`h-9 px-4 rounded-full border-2 text-[12px] font-black transition ${section === 'akun' ? 'bg-ink text-white border-black shadow-[0_3px_0_0_#000437]' : 'border-transparent text-pencil hover:text-charcoal active:translate-y-[1px]'}`}
-          >
-            Data Akun
-          </button>
-          <button
-            onPointerDown={(e) => { if (e.pointerType !== 'keyboard') setSection('madrasah'); }}
-            onClick={(e) => { if (e.detail === 0) setSection('madrasah'); }}
-            className={`h-9 px-4 rounded-full border-2 text-[12px] font-black transition ${section === 'madrasah' ? 'bg-ink text-white border-black shadow-[0_3px_0_0_#000437]' : 'border-transparent text-pencil hover:text-charcoal active:translate-y-[1px]'}`}
-          >
-            Data Madrasah
-          </button>
+        <div className="flex flex-wrap gap-1 bg-zinc-100 border-2 border-zinc-200 rounded-[20px] p-1">
+          {SECTIONS.map((x) => (
+            <button
+              key={x.key}
+              onPointerDown={(e) => { if (e.pointerType !== 'keyboard') pickSection(x.key); }}
+              onClick={(e) => { if (e.detail === 0) pickSection(x.key); }}
+              className={`h-9 px-4 rounded-full border-2 text-[12px] font-black transition ${section === x.key ? 'bg-ink text-white border-black shadow-[0_3px_0_0_#000437]' : 'border-transparent text-pencil hover:text-charcoal active:translate-y-[1px]'}`}
+            >
+              {x.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      {section === 'akun' && (
+      {isAkun && (
       <>
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setShowForm(true)}
           className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-ink border-2 border-black text-white font-black text-[12px] shadow-[0_3px_0_0_#000437] hover:brightness-[1.03] active:translate-y-[2px] active:shadow-none transition"
         >
-          <PlusCircle size={14} weight="bold" color="white" /> Tambah Akun
+          <PlusCircle size={14} weight="bold" color="white" /> Tambah {sectionInfo.label}
         </button>
         {/* Tab status: pointerdown — tab ini memicu refetch + loading swap tabel. */}
         {tabs.map((t) => (
@@ -220,9 +231,10 @@ export default function ManajemenAkun() {
             <thead>
               <tr className="bg-zinc-50 border-b-2 border-zinc-100">
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Nama / Email</th>
-                <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Madrasah</th>
+                {section === 'operator' && <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Madrasah</th>}
+                {section === 'pengawas' && <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Binaan</th>}
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Status</th>
-                <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">NSM</th>
+                {section === 'operator' && <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">NSM</th>}
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-right">Aksi</th>
               </tr>
             </thead>
@@ -232,18 +244,25 @@ export default function ManajemenAkun() {
                   <td className="px-4 py-3">
                     <div className="text-[12px] font-bold text-charcoal">{r.nama}</div>
                     <div className="text-[11px] font-mono font-medium text-pencil">{r.email || '—'}{r.nip ? <span className="text-faded"> - NIP {r.nip}</span> : null}</div>
-                    <div className="text-[12px] font-bold text-charcoal">{r.nama}</div>
                   </td>
+                  {section === 'operator' && (
                   <td className="px-4 py-3">
                     <div className="text-[12px] font-black text-charcoal flex items-center gap-1"><Buildings size={12} weight="regular" /> {r.madrasah}</div>
                     <div className="text-[11px] font-bold text-pencil">{r.jenjang} • {r.statusKepemilikan}</div>
                   </td>
+                  )}
+                  {section === 'pengawas' && (
+                  <td className="px-4 py-3">
+                    <button onClick={() => setBinaanOf(r)} className={`text-[12px] font-black flex items-center gap-1 hover:underline ${r.binaan ? 'text-charcoal' : 'text-amber-700'}`}><Buildings size={12} weight="regular" /> {r.binaan} madrasah</button>
+                  </td>
+                  )}
                   <td className="px-4 py-3">
                     <span className={`inline-flex items-center gap-1 h-6 px-2.5 rounded-full border-2 text-[11px] font-black ${statusBadge[r.status]}`}>
                       {r.status === 'Menunggu' ? <Clock size={12} weight="fill" color="#92400e" /> : r.status === 'Aktif' ? <CheckCircle size={12} weight="fill" color="white" /> : <XCircle size={12} weight="regular" color="#afafaf" />}
                       {r.status}
                     </span>
                   </td>
+                  {section === 'operator' && (
                   <td className="px-4 py-3">
                     {r.bmuId ? (
                       <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-mono font-black text-charcoal"><Hash size={12} weight="bold" /> {r.bmuId}</span>
@@ -251,6 +270,7 @@ export default function ManajemenAkun() {
                       <span className="text-[11px] font-bold text-faded">—</span>
                     )}
                   </td>
+                  )}
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <div className="flex justify-end gap-1.5">
                       {r.status === 'Menunggu' && (
@@ -266,6 +286,15 @@ export default function ManajemenAkun() {
                       {r.status === 'Nonaktif' && (
                         <button onClick={() => handleActivate(r.id)} className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black hover:border-charcoal active:translate-y-[1px] transition">
                           Aktifkan
+                        </button>
+                      )}
+                      {section === 'pengawas' && (
+                        <button
+                          onClick={() => setBinaanOf(r)}
+                          aria-label={`Kelola binaan ${r.nama}`}
+                          className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-bold text-pencil hover:border-charcoal hover:text-charcoal active:translate-y-[1px] transition"
+                        >
+                          <Buildings size={12} weight="regular" /> Binaan
                         </button>
                       )}
                       <button
@@ -304,14 +333,22 @@ export default function ManajemenAkun() {
 
       <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 flex gap-2">
         <ShieldCheck size={16} weight="regular" color="#777777" className="shrink-0 mt-0.5" />
-        <p className="text-[11px] leading-5 font-medium text-pencil">Approve mengaktifkan akun operator yang sudah terhubung ke <b>NSM</b>. Password awal = NSM dan wajib diganti saat login pertama.</p>
+        <p className="text-[11px] leading-5 font-medium text-pencil">{sectionInfo.note}</p>
       </div>
 
       {showForm && (
         <AkunForm
           onClose={() => setShowForm(false)}
           onSubmit={handleCreate}
+          defaultRole={section}
           submitLabel="Buat Akun"
+        />
+      )}
+      {binaanOf && (
+        <BinaanModal
+          pengawas={binaanOf}
+          onClose={() => setBinaanOf(null)}
+          onChanged={() => fetchRows()}
         />
       )}
       {editRow && (

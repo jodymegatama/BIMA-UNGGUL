@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { Bell, CheckCircle, Clock, XCircle, FileText, ArrowLeft } from 'phosphor-react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../../lib/api';
-import { fetchNotificationsRaw } from '../../lib/notifications';
+import { fetchNotificationsRaw, notifLink } from '../../lib/notifications';
 
 const iconMap = {
   disetujui: { Icon: CheckCircle, color: '#58cc02' },
@@ -34,6 +34,7 @@ export default function Notifikasi() {
       const arr = Array.isArray(data) ? data : (data.data || []);
       setItems(arr.map((n) => ({
         id: n.id,
+        tipe: n.tipe,
         judul: NOTIF_TITLE[n.tipe] || (n.tipe || 'Notifikasi'),
         desc: n.pesan || '',
         time: n.createdAt ? new Date(n.createdAt).toLocaleString('id-ID') : '',
@@ -160,7 +161,7 @@ export default function Notifikasi() {
               return (
                 <div
                   key={item.id}
-                  onClick={() => handleRead(item.id)}
+                  onClick={() => { handleRead(item.id); const to = notifLink(item.tipe, '/operator'); if (to) navigate(to); }}
                   className={`p-4 hover:bg-zinc-50 transition cursor-pointer ${
                     isUnread ? 'bg-white' : 'bg-zinc-50/50'
                   }`}

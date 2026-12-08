@@ -329,7 +329,7 @@ describe.skipIf(!dbGate())('Publik & Admin (PUBADM)', () => {
     expect(audit).toBeTruthy();
     // duplikat email operator -> 409
     await expect(
-      accountService.createAkun({ name: 'Dup', nip: `${NS}-DUP`, email: created.email, password: 'Password123', role: 'admin' }, { userId: ctx.admin.id, ip }),
+      accountService.createAkun({ name: 'Dup', nip: String(Date.now()).slice(-12), email: created.email, password: 'Password123', role: 'admin' }, { userId: ctx.admin.id, ip }),
     ).rejects.toMatchObject({ status: 409 });
     // admin tanpa nip -> 400
     await expect(
