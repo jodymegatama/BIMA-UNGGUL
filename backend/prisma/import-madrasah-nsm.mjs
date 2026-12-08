@@ -65,9 +65,12 @@ async function main() {
       slug: slugify(nama, nsm),
     };
 
-    const existing = await prisma.madrasah.findUnique({ where: { nsm }, select: { id: true } });
+    const existing = await prisma.madrasah.findUnique({ where: { nsm }, select: { id: true, slug: true } });
     if (existing) {
-      await prisma.madrasah.update({ where: { nsm }, data });
+      // Slug tidak diubah saat update: URL madrasah yang sudah dibagikan
+      // (leaderboard/profil) harus tetap hidup. Slug master hanya dipakai
+      // untuk madrasah yang benar-benar baru.
+      await prisma.madrasah.update({ where: { nsm }, data: { ...data, slug: existing.slug } });
       updated += 1;
     } else {
       await prisma.madrasah.create({ data: { nsm, ...data } });
