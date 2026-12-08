@@ -2,9 +2,10 @@ import { FileText, Clock, CheckCircle, XCircle } from 'phosphor-react';
 
 const map = {
   Draft: { label: 'Draft', cls: 'bg-white border-zinc-200 text-faded', Icon: FileText, color: '#afafaf' },
-  Menunggu: { label: 'Menunggu', cls: 'bg-spark text-white border-spark-dark shadow-sticker-blue', Icon: Clock, color: 'white' },
-  Disetujui: { label: 'Disetujui', cls: 'bg-eager text-white border-eager-dark shadow-sticker', Icon: CheckCircle, color: 'white' },
-  Ditolak: { label: 'Ditolak', cls: 'bg-ink text-white border-black', Icon: XCircle, color: 'white' },
+  // Soft pill: latar pucat + teks berwarna (token tema: spark-dark, story/eager-dark, red).
+  Menunggu: { label: 'Menunggu', cls: 'bg-sky-50 border-sky-200 text-spark-dark', Icon: Clock, color: 'currentColor' },
+  Disetujui: { label: 'Disetujui', cls: 'bg-story border-[#b8eb8a] text-eager-dark', Icon: CheckCircle, color: 'currentColor' },
+  Ditolak: { label: 'Ditolak', cls: 'bg-red-50 border-red-200 text-red-700', Icon: XCircle, color: 'currentColor' },
 };
 
 /**

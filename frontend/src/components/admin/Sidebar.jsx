@@ -1,17 +1,8 @@
 import { NavLink, useNavigate } from 'react-router-dom';
-import { SquaresFour, ClipboardText, Calendar, Sliders, Users, FileArrowDown, SignOut, ShieldCheck, Scroll } from 'phosphor-react';
+import { SignOut, ShieldCheck } from 'phosphor-react';
+import { ADMIN_ZONE } from '../../constants/zones';
 
-const menu = [
-  { to: '/admin', label: 'Dashboard', icon: SquaresFour, end: true },
-  { to: '/admin/validasi', label: 'Antrian Validasi', icon: ClipboardText, badge: true },
-  { to: '/admin/periode', label: 'Manajemen Periode', icon: Calendar },
-  { to: '/admin/bobot', label: 'Konfigurasi Bobot', icon: Sliders },
-  { to: '/admin/akun', label: 'Manajemen Akun & MA', icon: Users },
-  { to: '/admin/laporan', label: 'Laporan / Export', icon: FileArrowDown },
-  { to: '/admin/audit-log', label: 'Audit Log', icon: Scroll },
-];
-
-export default function Sidebar({ admin, periode, pendingValidasi = 0, onNavigate, onLogout }) {
+export default function Sidebar({ admin, periode, pendingValidasi = 0, onNavigate, onLogout, zone = ADMIN_ZONE }) {
   const navigate = useNavigate();
   const handleLogout = () => {
     if (onLogout) onLogout();
@@ -26,7 +17,7 @@ export default function Sidebar({ admin, periode, pendingValidasi = 0, onNavigat
         </div>
         <div className="leading-none min-w-0">
           <div className="font-display font-black text-[13px] tracking-tight text-charcoal leading-none truncate">BIMA UNGGUL</div>
-          <div className="text-[10px] font-bold tracking-wide text-faded uppercase truncate">Admin • Seksi Pendma</div>
+          <div className="text-[10px] font-bold tracking-wide text-faded uppercase truncate">{zone.brandSub}</div>
         </div>
       </div>
 
@@ -51,57 +42,29 @@ export default function Sidebar({ admin, periode, pendingValidasi = 0, onNavigat
       </div>
 
       <nav className="flex-1 p-3 space-y-1 overflow-auto">
-        <div className="text-[10px] font-black tracking-wide text-faded uppercase px-2 mb-1">Validasi</div>
-        {menu.slice(0, 2).map((m) => (
-          <NavLink
-            key={m.to}
-            to={m.to}
-            end={m.end}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              `flex items-center justify-between h-10 px-3 rounded-[12px] border-2 text-[13px] font-black transition ${
-                isActive ? 'bg-ink text-white border-black' : 'bg-white border-transparent text-charcoal hover:bg-zinc-50 hover:border-zinc-100'
-              }`
-            }
-          >
-            <span className="flex items-center gap-3">
-              <m.icon size={18} weight="regular" />
-              {m.label}
-            </span>
-            {m.badge && pendingValidasi > 0 && <span className="min-w-[20px] h-5 px-1 rounded-full bg-eager text-white border border-white flex items-center justify-center text-[10px] font-black">{pendingValidasi}</span>}
-          </NavLink>
-        ))}
-        <div className="text-[10px] font-black tracking-wide text-faded uppercase px-2 mt-3 mb-1">Konfigurasi</div>
-        {menu.slice(2, 5).map((m) => (
-          <NavLink
-            key={m.to}
-            to={m.to}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              `flex items-center gap-3 h-10 px-3 rounded-[12px] border-2 text-[13px] font-black transition ${
-                isActive ? 'bg-ink text-white border-black' : 'bg-white border-transparent text-charcoal hover:bg-zinc-50 hover:border-zinc-100'
-              }`
-            }
-          >
-            <m.icon size={18} weight="regular" />
-            {m.label}
-          </NavLink>
-        ))}
-        <div className="text-[10px] font-black tracking-wide text-faded uppercase px-2 mt-3 mb-1">Laporan</div>
-        {menu.slice(5).map((m) => (
-          <NavLink
-            key={m.to}
-            to={m.to}
-            onClick={onNavigate}
-            className={({ isActive }) =>
-              `flex items-center gap-3 h-10 px-3 rounded-[12px] border-2 text-[13px] font-black transition ${
-                isActive ? 'bg-ink text-white border-black' : 'bg-white border-transparent text-charcoal hover:bg-zinc-50 hover:border-zinc-100'
-              }`
-            }
-          >
-            <m.icon size={18} weight="regular" />
-            {m.label}
-          </NavLink>
+        {zone.groups.map((g, gi) => (
+          <div key={g.title}>
+            <div className={`text-[10px] font-black tracking-wide text-faded uppercase px-2 mb-1 ${gi ? 'mt-3' : ''}`}>{g.title}</div>
+            {g.items.map((m) => (
+              <NavLink
+                key={m.to}
+                to={m.to}
+                end={m.end}
+                onClick={onNavigate}
+                className={({ isActive }) =>
+                  `flex items-center justify-between h-10 px-3 rounded-[12px] border-2 text-[13px] font-black transition ${
+                    isActive ? 'bg-ink text-white border-black' : 'bg-white border-transparent text-charcoal hover:bg-zinc-50 hover:border-zinc-100'
+                  }`
+                }
+              >
+                <span className="flex items-center gap-3">
+                  <m.icon size={18} weight="regular" />
+                  {m.label}
+                </span>
+                {m.badge && pendingValidasi > 0 && <span className="min-w-[20px] h-5 px-1 rounded-full bg-eager text-white border border-white flex items-center justify-center text-[10px] font-black">{pendingValidasi}</span>}
+              </NavLink>
+            ))}
+          </div>
         ))}
       </nav>
 

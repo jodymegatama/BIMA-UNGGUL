@@ -109,6 +109,8 @@ body {
 @keyframes drift { 0%{transform:translate(0,0)} 50%{transform:translate(12px,-8px)} 100%{transform:translate(0,0)} }
 @keyframes barGrow { from{width:0} to{width:var(--w)} }
 @keyframes trophyBounce { 0%,100%{transform:translateY(0) rotate(-3deg)} 50%{transform:translateY(-6px) rotate(3deg)} }
+@keyframes drawerIn { from{transform:translateX(24px);opacity:0} to{transform:translateX(0);opacity:1} }
+@media (prefers-reduced-motion: reduce) { [data-drawer] { animation: none !important; } }
 .hero-blob { filter: blur(40px); opacity: 0.55; }
 .magnet { transition: transform 0.2s cubic-bezier(0.16,1,0.3,1); }
 

@@ -36,7 +36,11 @@ export function resolveKelompoks({ kelompok, jenjang } = {}) {
   return { kelompok: null, jenjang: null, kelompoks: [...KELOMPOKS_LIST] };
 }
 
-export async function getLeaderboardData({ periodeId, kelompok, jenjang }) {
+/**
+ * @param {number} [pengawasId] - bila diisi, hanya madrasah binaan pengawas tsb (peringkat tetap
+ *   peringkat kabupaten di kelompoknya, bukan diurut ulang).
+ */
+export async function getLeaderboardData({ periodeId, kelompok, jenjang, pengawasId }) {
   if (!periodeId) throw httpError(400, 'periodeId wajib');
   const pid = parseInt(periodeId, 10);
   if (!Number.isFinite(pid)) throw httpError(400, 'periodeId tidak valid');
@@ -45,16 +49,18 @@ export async function getLeaderboardData({ periodeId, kelompok, jenjang }) {
 
   const filter = resolveKelompoks({ kelompok, jenjang });
 
+  const binaan = (rows) => (pengawasId ? rows.filter((r) => r.madrasah.pengawasId === Number(pengawasId)) : rows);
+
   // Kelompok spesifik → bentuk lama (back-compatible dengan pemanggil/test lama)
   if (filter.kelompok) {
-    const rankings = await calculateRanking(filter.kelompok, pid);
+    const rankings = binaan(await calculateRanking(filter.kelompok, pid));
     return { periode, kelompok: filter.kelompok, jenjang: null, groups: [{ kelompok: filter.kelompok, rankings }], rankings };
   }
 
   // Semua kelompok / per jenjang → satu section per kelompok (yang kosong dilewati)
   const all = await calculateRankingAllGroups(pid);
   const groups = filter.kelompoks
-    .map((k) => ({ kelompok: k, rankings: all[k] || [] }))
+    .map((k) => ({ kelompok: k, rankings: binaan(all[k] || []) }))
     .filter((g) => g.rankings.length > 0);
   return { periode, kelompok: null, jenjang: filter.jenjang, groups, rankings: groups.flatMap((g) => g.rankings) };
 }
@@ -93,8 +99,8 @@ function drawPdfSectionTitle(doc, kelompok) {
   doc.x = 40;
 }
 
-export async function buildPdfBuffer({ periodeId, kelompok, jenjang }) {
-  const data = await getLeaderboardData({ periodeId, kelompok, jenjang });
+export async function buildPdfBuffer({ periodeId, kelompok, jenjang, pengawasId }) {
+  const data = await getLeaderboardData({ periodeId, kelompok, jenjang, pengawasId });
   const { periode, groups } = data;
   const filterLabel = kelompokLabel(data.kelompok) || (data.jenjang ? `Jenjang ${kelompokLabel(data.jenjang)}` : 'Semua kelompok');
 
@@ -196,8 +202,8 @@ function addExcelRankingRows(ws, group) {
   });
 }
 
-export async function buildExcelBuffer({ periodeId, kelompok, jenjang }) {
-  const data = await getLeaderboardData({ periodeId, kelompok, jenjang });
+export async function buildExcelBuffer({ periodeId, kelompok, jenjang, pengawasId }) {
+  const data = await getLeaderboardData({ periodeId, kelompok, jenjang, pengawasId });
 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'BIMA UNGGUL';

@@ -6,6 +6,7 @@
 
 import * as authService from '../services/authService.js';
 import { prisma } from '../db/prisma.js';
+import { notifyAdmins } from '../services/notificationService.js';
 import { AUTH_CONFIG } from '../constants/auth.constants.js';
 
 /**
@@ -85,6 +86,9 @@ export async function register(req, res) {
     password: initialPassword,
     telepon: teleponClean,
   });
+
+  // Admin diberi tahu: akun berstatus menunggu perlu disetujui di Manajemen Akun.
+  await notifyAdmins('account_registered', `${trimmedName} mendaftar sebagai operator ${user.madrasah?.namaMadrasah || ''} (NSM ${user.madrasah?.nsm || nsm}) dan menunggu persetujuan.`);
 
   await prisma.auditLog.create({
     data: {

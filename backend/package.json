@@ -13,6 +13,7 @@
     "db:reconcile-drafts": "node scripts/reconcile-legacy-drafts.mjs",
     "db:add-guru-bersertifikasi": "node scripts/add-guru-bersertifikasi.mjs",
     "db:migrate-kelompok": "node scripts/migrate-kelompok.mjs",
+    "db:import-pengawas": "node prisma/import-pengawas-binaan.mjs",
     "prisma:studio": "prisma studio",
     "prisma:seed": "node prisma/seed.js",
     "seed:leaderboard": "node prisma/seed-leaderboard-60.mjs",

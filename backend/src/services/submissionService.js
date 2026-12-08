@@ -18,6 +18,7 @@ import { prisma } from '../db/prisma.js';
 import { TX_OPTS } from '../config/transaction.js';
 import { HttpError } from '../utils/httpError.js';
 import { recordAuditLog } from './auditService.js';
+import { notifyPengawas } from './notificationService.js';
 import { resolveAktifPeriode, deriveStatus } from './periodService.js';
 
 // ==================== Field rules per indikator (PRD §11) ====================
@@ -292,6 +293,10 @@ export async function saveItems({ indikatorId, kodeSlug, items, targetStatus, us
         tx,
       );
     }
+    if (targetStatus === 'menunggu') {
+      await notifyPengawas(madrasahId, 'submission_baru', (nama) =>
+        `${results.length} capaian ${indikator.nama} dari ${nama} menunggu validasi.`, tx);
+    }
     return { data: results, total: results.length };
   }, TX_OPTS);
 }
@@ -348,6 +353,10 @@ export async function updateOwnItem({ id, body = {}, userId, madrasahId, ip }) {
       },
       tx,
     );
+    if (targetStatus === 'menunggu') {
+      await notifyPengawas(item.madrasahId, 'submission_baru', (nama) =>
+        `Capaian "${updated.namaKegiatan || 'tanpa judul'}" dari ${nama} dikirim ulang dan menunggu validasi.`, tx);
+    }
     return updated;
   }, TX_OPTS);
 }
@@ -390,6 +399,8 @@ export async function requestDeleteItem({ id, alasan, userId, madrasahId, ip }) 
       },
       tx,
     );
+    await notifyPengawas(item.madrasahId, 'delete_request_baru', (nama) =>
+      `${nama} mengajukan hapus capaian "${item.namaKegiatan || 'tanpa judul'}". Alasan: ${cleanAlasan}`, tx);
     return req;
   }, TX_OPTS);
 }

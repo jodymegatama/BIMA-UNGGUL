@@ -13,6 +13,7 @@ export default function MadrasahTable() {
   const [debouncedQ, setDebouncedQ] = useState('');
   const [kelompok, setKelompok] = useState('');
   const [status, setStatus] = useState('aktif'); // aktif | nonaktif
+  const [pengawasFilter, setPengawasFilter] = useState(''); // '' semua | 'none' tanpa pengawas
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [toast, setToast] = useState(null);
@@ -33,6 +34,7 @@ export default function MadrasahTable() {
       if (debouncedQ.trim()) p.set('q', debouncedQ.trim());
       if (kelompok) p.set('kelompok', kelompok);
       if (status) p.set('status', status);
+      if (pengawasFilter) p.set('pengawasId', pengawasFilter);
       p.set('page', String(page));
       p.set('limit', '20');
       const res = await apiFetch(`/api/admin/madrasah?${p.toString()}`, { auth: true });
@@ -48,13 +50,15 @@ export default function MadrasahTable() {
         kelompok: r.kelompok,
         deletedAt: r.deletedAt,
         counts: r._count || {},
+        pengawasId: r.pengawas?.id ?? null,
+        pengawas: r.pengawas || null,
       }));
       setRows(mapped);
       setTotal(res.total ?? mapped.length);
     } catch (e) {
       showToast(e.message || 'Gagal memuat madrasah');
     } finally { setLoading(false); }
-  }, [token, debouncedQ, kelompok, status, page]);
+  }, [token, debouncedQ, kelompok, status, page, pengawasFilter]);
 
   // debounce search 350ms — hindari 1 request per keystroke + race response
   useEffect(() => {
@@ -140,6 +144,15 @@ export default function MadrasahTable() {
           <option value="">Semua kelompok</option>
           {KELOMPOKS.map((k) => <option key={k} value={k}>{kelompokLabel(k)}</option>)}
         </select>
+        <select
+          aria-label="Filter pengawas"
+          value={pengawasFilter}
+          onChange={(e) => { setPengawasFilter(e.target.value); setPage(1); }}
+          className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-bold text-charcoal focus:outline-none focus:border-ink"
+        >
+          <option value="">Semua pengawas</option>
+          <option value="none">Tanpa pengawas</option>
+        </select>
         <div className="relative flex-1 min-w-[180px] max-w-[300px]">
           <MagnifyingGlass size={16} weight="regular" color="#afafaf" className="absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -186,6 +199,7 @@ export default function MadrasahTable() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="text-[12px] font-black text-charcoal">{r.namaMadrasah}</div>
+                      <div className={`text-[11px] font-bold ${r.pengawas ? 'text-pencil' : 'text-amber-700'}`}>{r.pengawas ? `Pengawas: ${r.pengawas.name}` : 'Tanpa pengawas'}</div>
                       {r.deletedAt && <div className="text-[10px] font-black text-red-600 mt-0.5 uppercase">Nonaktif</div>}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">

@@ -25,7 +25,7 @@ async function uniqueSlug(base, excludeId = null) {
   return slug;
 }
 
-export async function listMadrasah({ q, kelompok, status, page = '1', limit = '20', includeNonaktif = '0' } = {}) {
+export async function listMadrasah({ q, kelompok, status, page = '1', limit = '20', includeNonaktif = '0', pengawasId } = {}) {
   let p = parseInt(page, 10); let l = parseInt(limit, 10);
   if (!Number.isFinite(p) || p < 1) p = 1;
   if (!Number.isFinite(l) || l < 1) l = 20;
@@ -45,6 +45,13 @@ export async function listMadrasah({ q, kelompok, status, page = '1', limit = '2
     if (!canonical) throw new HttpError(400, 'INVALID_KELOMPOK', 'Kelompok tidak valid');
     where.kelompok = canonical;
   }
+  // pengawasId=<id> → binaan pengawas tsb; pengawasId=none → madrasah tanpa pengawas
+  if (pengawasId === 'none') where.pengawasId = null;
+  else if (pengawasId) {
+    const pid = parseInt(pengawasId, 10);
+    if (!Number.isFinite(pid)) throw new HttpError(400, 'INVALID_PENGAWAS', 'pengawasId tidak valid');
+    where.pengawasId = pid;
+  }
   if (q && String(q).trim()) {
     const kw = String(q).trim();
     where.OR = [
@@ -61,6 +68,7 @@ export async function listMadrasah({ q, kelompok, status, page = '1', limit = '2
         id: true, nsm: true, namaMadrasah: true, jenjang: true,
         statusKepemilikan: true, jumlahSiswa: true, alamat: true, kecamatan: true, slug: true,
         kelompok: true, deletedAt: true, createdAt: true,
+        pengawas: { select: { id: true, name: true, nip: true } },
         _count: { select: { submissions: true, users: true } },
       },
       orderBy: { nsm: 'asc' },
@@ -126,13 +134,25 @@ export async function updateMadrasah(id, patch, { userId, ip }) {
   }
   if (patch.alamat !== undefined) data.alamat = String(patch.alamat);
   if (patch.kecamatan !== undefined) data.kecamatan = patch.kecamatan ? String(patch.kecamatan) : null;
+  if (patch.pengawasId !== undefined) {
+    // null/'' = lepas penugasan (validasi kembali ke Admin)
+    if (patch.pengawasId === null || patch.pengawasId === '') data.pengawasId = null;
+    else {
+      const pid = parseInt(patch.pengawasId, 10);
+      const pengawas = Number.isFinite(pid)
+        ? await prisma.user.findFirst({ where: { id: pid, role: 'pengawas', status: 'aktif' }, select: { id: true } })
+        : null;
+      if (!pengawas) throw new HttpError(400, 'INVALID_PENGAWAS', 'Pengawas tidak ditemukan atau tidak aktif');
+      data.pengawasId = pid;
+    }
+  }
 
-  const before = { namaMadrasah: existing.namaMadrasah, jumlahSiswa: existing.jumlahSiswa };
+  const before = { namaMadrasah: existing.namaMadrasah, jumlahSiswa: existing.jumlahSiswa, pengawasId: existing.pengawasId };
   const updated = await prisma.madrasah.update({
     where: { id: mid }, data,
-    select: { id: true, nsm: true, namaMadrasah: true, jenjang: true, statusKepemilikan: true, jumlahSiswa: true, alamat: true, kecamatan: true, slug: true, kelompok: true },
+    select: { id: true, nsm: true, namaMadrasah: true, jenjang: true, statusKepemilikan: true, jumlahSiswa: true, alamat: true, kecamatan: true, slug: true, kelompok: true, pengawasId: true, pengawas: { select: { id: true, name: true, nip: true } } },
   });
-  await recordAuditLog({ userId, action: 'update_madrasah', entity: 'Madrasah', entityId: mid, dataSebelum: before, dataSesudah: { namaMadrasah: updated.namaMadrasah, jumlahSiswa: updated.jumlahSiswa }, ipAddress: ip });
+  await recordAuditLog({ userId, action: 'update_madrasah', entity: 'Madrasah', entityId: mid, dataSebelum: before, dataSesudah: { namaMadrasah: updated.namaMadrasah, jumlahSiswa: updated.jumlahSiswa, pengawasId: updated.pengawasId }, ipAddress: ip });
   return updated;
 }
 

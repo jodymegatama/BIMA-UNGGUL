@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, CheckCircle, Clock, XCircle, FileText, ArrowRight } from 'phosphor-react';
+import { notifLink } from '../../lib/notifications';
 
 const iconMap = {
   Disetujui: { Icon: CheckCircle, color: '#58cc02' },
@@ -34,14 +35,18 @@ export default function NotificationDropdown({ items = [], onRead, onReadAll, on
 
   const unread = items.filter((i) => !i.read).length;
 
+  const zone = ['/admin', '/pengawas'].find((z) => window.location.pathname.startsWith(z)) || '/operator';
+
+  // Klik notifikasi: tandai dibaca lalu buka halaman terkait (antrean validasi, riwayat, akun, ...).
   const handleItemClick = (item) => {
-    onRead?.(item.id);
+    if (!item.read) onRead?.(item.id);
+    const to = notifLink(item.tipe, zone);
+    if (to) navigate(to);
     onClose?.();
   };
 
   const handleViewAll = () => {
-    const path = window.location.pathname.startsWith('/admin') ? '/admin/notifikasi' : '/operator/notifikasi';
-    navigate(path);
+    navigate(`${zone}/notifikasi`);
     onClose?.();
   };
 
@@ -66,7 +71,7 @@ export default function NotificationDropdown({ items = [], onRead, onReadAll, on
               <Bell size={16} weight="regular" color="#afafaf" />
             </div>
             <div className="text-[13px] font-black text-charcoal mt-2">Tidak ada notifikasi</div>
-            <div className="text-[11px] font-medium text-faded">Semua sudah dibaca</div>
+            <div className="text-[11px] font-medium text-faded">Notifikasi baru akan muncul di sini</div>
           </div>
         ) : (
           items.map((item) => {

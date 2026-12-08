@@ -6,7 +6,7 @@ import { INDIKATORS } from '../../constants/indikator';
 
 /**
  * LoginForm - identitas + password, kondisional per role pill:
- * Operator Madrasah -> NSM (12 digit) + password. Admin Seksi Pendma -> NIP + password.
+ * Operator Madrasah -> NSM (12 digit) + password. Admin Seksi Pendma / Pengawas -> NIP + password.
  */
 export default function LoginForm() {
   const navigate = useNavigate();
@@ -41,13 +41,15 @@ export default function LoginForm() {
     try {
       const creds = isOperator ? { nsm: ident } : { nip: ident };
       const { user } = await login(creds, password);
+      // Pill "admin" = login ber-NIP: Admin Seksi Pendma atau Pengawas Madrasah.
       const isAdmin = user?.role === 'admin';
-      if (role === 'admin' && !isAdmin) {
-        setError('Akun ini bukan Admin. Pilih pill Operator.');
+      const isNipRole = isAdmin || user?.role === 'pengawas';
+      if (role === 'admin' && !isNipRole) {
+        setError('Akun ini bukan Admin/Pengawas. Pilih pill Operator.');
         return;
       }
-      if (role === 'operator' && isAdmin) {
-        setError('Akun Admin - pilih pill Admin untuk masuk.');
+      if (role === 'operator' && isNipRole) {
+        setError('Akun ber-NIP - pilih pill Admin / Pengawas untuk masuk.');
         return;
       }
       if (user?.mustChangePassword) {
@@ -55,11 +57,9 @@ export default function LoginForm() {
         setTimeout(() => navigate('/ganti-password', { replace: true }), 100);
         return;
       }
-      setSuccess('Login berhasil sebagai ' + (isAdmin ? 'Admin' : 'Operator') + ' - mengalihkan...');
-      setTimeout(() => {
-        if (isAdmin) navigate('/admin', { replace: true });
-        else navigate('/operator', { replace: true });
-      }, 100);
+      const home = { admin: ['Admin', '/admin'], pengawas: ['Pengawas', '/pengawas'] }[user?.role] || ['Operator', '/operator'];
+      setSuccess('Login berhasil sebagai ' + home[0] + ' - mengalihkan...');
+      setTimeout(() => navigate(home[1], { replace: true }), 100);
     } catch (err) {
       if (!isOperator && ident === '00000000') {
         setError('NIP atau password salah. Periksa kembali.');
@@ -107,11 +107,11 @@ export default function LoginForm() {
             className={`relative z-10 flex-1 h-8 rounded-full flex items-center justify-center gap-1.5 text-[13px] font-black transition-colors ${role === 'admin' ? 'text-white' : 'text-pencil hover:text-charcoal'}`}
           >
             <ShieldCheck size={16} weight={role === 'admin' ? 'fill' : 'regular'} />
-            Admin
+            Admin / Pengawas
           </button>
         </div>
         <div className="text-[11px] font-medium text-faded mt-1.5">
-          {isOperator ? `Akun madrasah — kelola ${INDIKATORS.length} indikator` : 'Seksi Pendma — validasi & kelola periode'}
+          {isOperator ? `Akun madrasah — kelola ${INDIKATORS.length} indikator` : 'Seksi Pendma & Pengawas Madrasah — login dengan NIP'}
         </div>
       </div>
 

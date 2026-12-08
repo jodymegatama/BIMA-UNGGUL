@@ -5,6 +5,7 @@ import PublicLayout from './components/public/PublicLayout';
 import OperatorLayout from './components/operator/OperatorLayout';
 import AdminLayout from './components/admin/AdminLayout';
 import RouteErrorBoundary from './components/RouteErrorBoundary';
+import { PENGAWAS_ZONE } from './constants/zones';
 import NotFound from './pages/NotFound';
 
 function PageFallback() {
@@ -52,6 +53,14 @@ const ManajemenAkun = lazy(() => import('./pages/admin/ManajemenAkun'));
 const ExportLaporan = lazy(() => import('./pages/admin/ExportLaporan'));
 const AuditLog = lazy(() => import('./pages/admin/AuditLog'));
 const AdminNotifikasi = lazy(() => import('./pages/admin/Notifikasi'));
+const MonitoringPengawas = lazy(() => import('./pages/admin/MonitoringPengawas'));
+
+// Zona Pengawas — memakai ulang shell & halaman Admin dengan apiBase /api/pengawas
+const PengawasDashboard = lazy(() => import('./pages/pengawas/Dashboard'));
+const MadrasahBinaan = lazy(() => import('./pages/pengawas/MadrasahBinaan'));
+const RiwayatValidasi = lazy(() => import('./pages/pengawas/RiwayatValidasi'));
+const ProfilPengawas = lazy(() => import('./pages/pengawas/Profil'));
+const PA = PENGAWAS_ZONE.api;
 
 function AppRoutes() {
   return (
@@ -87,12 +96,29 @@ function AppRoutes() {
         <Route index element={<Zone><AdminDashboard /></Zone>} />
         <Route path="validasi" element={<Zone><AntreanValidasi /></Zone>} />
         <Route path="validasi/:id" element={<Zone><AntreanValidasi /></Zone>} />
+        <Route path="hapus-data" element={<Zone><AntreanValidasi key="hapus" initialTab="hapus" /></Zone>} />
         <Route path="periode" element={<Zone><ManajemenPeriode /></Zone>} />
         <Route path="bobot" element={<Zone><KonfigurasiBobot /></Zone>} />
         <Route path="akun" element={<Zone><ManajemenAkun /></Zone>} />
         <Route path="laporan" element={<Zone><ExportLaporan /></Zone>} />
         <Route path="audit-log" element={<Zone><AuditLog /></Zone>} />
         <Route path="notifikasi" element={<Zone><AdminNotifikasi /></Zone>} />
+        <Route path="pengawas" element={<Zone><MonitoringPengawas /></Zone>} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+
+      {/* Zona Pengawas — protected pengawas; data dibatasi madrasah binaan di backend */}
+      <Route path="/pengawas" element={<ProtectedRoute role="pengawas"><AdminLayout zone={PENGAWAS_ZONE} /></ProtectedRoute>}>
+        <Route index element={<Zone><PengawasDashboard /></Zone>} />
+        <Route path="validasi" element={<Zone><AntreanValidasi key="validasi" apiBase={PA} /></Zone>} />
+        <Route path="hapus-data" element={<Zone><AntreanValidasi key="hapus" apiBase={PA} initialTab="hapus" /></Zone>} />
+        <Route path="riwayat" element={<Zone><RiwayatValidasi /></Zone>} />
+        <Route path="binaan" element={<Zone><MadrasahBinaan key="binaan" view="binaan" /></Zone>} />
+        <Route path="belum-aktif" element={<Zone><MadrasahBinaan key="belum-aktif" view="belum-aktif" /></Zone>} />
+        <Route path="leaderboard" element={<Zone><MadrasahBinaan key="leaderboard" view="leaderboard" /></Zone>} />
+        <Route path="laporan" element={<Zone><ExportLaporan apiBase={PA} periodeUrl={PENGAWAS_ZONE.periodeUrl} /></Zone>} />
+        <Route path="profil" element={<Zone><ProfilPengawas /></Zone>} />
+        <Route path="notifikasi" element={<Zone><AdminNotifikasi zone={PENGAWAS_ZONE} /></Zone>} />
         <Route path="*" element={<NotFound />} />
       </Route>
 

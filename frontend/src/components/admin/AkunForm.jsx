@@ -6,19 +6,20 @@ import { apiFetch } from '../../lib/api';
 const inputCls = (hasErr) => `mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 bg-white text-[13px] font-bold text-charcoal placeholder:text-faded focus:outline-none focus:ring-2 ${hasErr ? 'border-red-300 focus:border-red-400 focus:ring-red-200' : 'border-zinc-200 focus:border-ink focus:ring-zinc-200'}`;
 
 /**
- * AkunForm — modal create/edit akun operator/admin.
- * Admin: NIP wajib. Operator: wajib terhubung ke madrasah (NSM), password awal = NSM.
+ * AkunForm — modal create/edit akun operator/pengawas/admin.
+ * Admin & pengawas: NIP wajib (pengawas: password awal = NIP). Operator: wajib terhubung ke madrasah (NSM), password awal = NSM.
  * Madrasah dipilih lewat pencarian NSM/nama (server-side) — bukan dropdown terbatas.
- * Props: { onClose, onSubmit, initial = null, submitLabel }
+ * Props: { onClose, onSubmit, initial = null, defaultRole = 'operator', submitLabel }
  */
-export default function AkunForm({ onClose, onSubmit, initial = null, submitLabel = 'Buat Akun' }) {
+export default function AkunForm({ onClose, onSubmit, initial = null, defaultRole = 'operator', submitLabel = 'Buat Akun' }) {
   const isEdit = Boolean(initial);
   const initialMadrasah = initial?._raw?.madrasah || null;
   const [nip, setNip] = useState(initial?.nip ?? '');
   const [name, setName] = useState(initial?.nama ?? '');
   const [email, setEmail] = useState(initial?._raw?.email ?? '');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState(initial?._raw?.role ?? 'operator');
+  const [role, setRole] = useState(initial?._raw?.role ?? (defaultRole === 'madrasah' ? 'operator' : defaultRole))
+  const usesNip = role === 'admin' || role === 'pengawas';;
   const [madrasahId, setMadrasahId] = useState(initial?.madrasahId ? String(initial.madrasahId) : '');
   const [picked, setPicked] = useState(
     initialMadrasah
@@ -70,8 +71,8 @@ export default function AkunForm({ onClose, onSubmit, initial = null, submitLabe
 
   const handle = () => {
     const e = {};
-    if (role === 'admin') {
-      if (!nip.trim()) e.nip = 'NIP wajib untuk Admin (login via NIP)';
+    if (usesNip) {
+      if (!nip.trim()) e.nip = 'NIP wajib (login via NIP)';
       else if (!/^[0-9]{8,18}$/.test(nip.trim())) e.nip = 'NIP harus 8-18 digit angka';
     }
     if (!name.trim()) e.name = 'Nama wajib';
@@ -84,7 +85,7 @@ export default function AkunForm({ onClose, onSubmit, initial = null, submitLabe
 
     const payload = { name: name.trim(), role, status };
     if (email.trim()) payload.email = email.trim().toLowerCase();
-    if (role === 'admin') payload.nip = nip.trim();
+    if (usesNip) payload.nip = nip.trim();
     if (password) payload.password = password;
     if (madrasahId) payload.madrasahId = String(madrasahId);
     onSubmit(payload);
@@ -101,7 +102,7 @@ export default function AkunForm({ onClose, onSubmit, initial = null, submitLabe
 
         <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-{role === 'admin' && (
+{usesNip && (
             <div>
               <label htmlFor="akun-nip" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">NIP <span className="text-red-600">*</span></label>
               <input
@@ -145,7 +146,7 @@ export default function AkunForm({ onClose, onSubmit, initial = null, submitLabe
                 id="akun-password" name="password" type="password" autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={isEdit ? 'Kosongkan jika tidak diubah' : role === 'operator' ? 'Kosongkan = password awal NSM' : 'Minimal 8 karakter'}
+                placeholder={isEdit ? 'Kosongkan jika tidak diubah' : role === 'operator' ? 'Kosongkan = password awal NSM' : role === 'pengawas' ? 'Kosongkan = password awal NIP' : 'Minimal 8 karakter'}
                 className={inputCls(Boolean(err.password))}
               />
               {err.password && <div className="text-[11px] font-bold text-red-600 mt-1">{err.password}</div>}
@@ -161,6 +162,7 @@ export default function AkunForm({ onClose, onSubmit, initial = null, submitLabe
                 className="mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 focus:border-ink focus:ring-zinc-200"
               >
                 <option value="operator">Operator Madrasah</option>
+                <option value="pengawas">Pengawas Madrasah</option>
                 <option value="admin">Admin Seksi Pendma</option>
               </select>
             </div>
@@ -178,7 +180,8 @@ export default function AkunForm({ onClose, onSubmit, initial = null, submitLabe
             </div>
           </div>
 
-          {/* Madrasah / NSM — pencarian server-side */}
+          {/* Madrasah / NSM — pencarian server-side. Pengawas tidak terikat satu madrasah (binaan diatur di Data Madrasah). */}
+          {role !== 'pengawas' && (
           <div>
             <label htmlFor="akun-madrasah" className="block text-[11px] font-black tracking-wide text-charcoal uppercase flex items-center gap-1">
               <Buildings size={12} /> Madrasah / NSM {role === 'operator' && <span className="text-red-600">*</span>}
@@ -232,13 +235,16 @@ export default function AkunForm({ onClose, onSubmit, initial = null, submitLabe
             <div className="text-[11px] font-medium text-faded mt-1">Pencarian mencakup seluruh 1.014 NSM (bukan lagi dropdown terbatas).</div>
             {err.madrasahId && <div className="text-[11px] font-bold text-red-600 mt-1">{err.madrasahId}</div>}
           </div>
+          )}
 
           <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 flex gap-2">
             <ShieldCheck size={16} weight="regular" color="#777777" className="shrink-0 mt-0.5" />
             <p className="text-[11px] leading-5 font-medium text-pencil">
               {isEdit
-                ? 'NIP admin & email wajib unik. Password kosong = tetap. Operator login memakai NSM madrasahnya.'
-                : 'Akun operator wajib terhubung ke NSM madrasah. Password awal = NSM dan wajib diganti saat login pertama. Akun langsung berstatus <b>Aktif</b>.'}
+                ? 'NIP & email wajib unik. Password kosong = tetap. Operator login memakai NSM madrasahnya; pengawas & admin memakai NIP.'
+                : role === 'pengawas'
+                  ? 'Pengawas login dengan NIP. Password awal = NIP dan wajib diganti saat login pertama. Madrasah binaan diatur lewat tombol Binaan di tab Pengawas Madrasah.'
+                  : 'Akun operator wajib terhubung ke NSM madrasah. Password awal = NSM dan wajib diganti saat login pertama. Akun langsung berstatus Aktif.'}
             </p>
           </div>
 

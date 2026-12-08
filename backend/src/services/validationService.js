@@ -11,6 +11,7 @@ import { TX_OPTS } from '../config/transaction.js';
 import { HttpError } from '../utils/httpError.js';
 import { recordAuditLog } from './auditService.js';
 import { createNotification } from './notificationService.js';
+import { attachSkorPreview } from './scoringService.js';
 import { parseEnumParam } from '../utils/enumParam.js';
 import { StatusSubmission, StatusDeleteRequest } from '@prisma/client';
 import { normalizeKelompok } from '../constants/periode.constants.js';
@@ -25,6 +26,20 @@ function parsePagination(query) {
   return { page, limit, skip: (page - 1) * limit };
 }
 
+/**
+ * Scope pengawas: bila pengawasId diisi, madrasah pemilik data harus binaan pengawas tsb.
+ * Admin memanggil tanpa pengawasId (akses semua madrasah).
+ */
+async function assertBinaan(client, madrasahId, pengawasId) {
+  if (!pengawasId) return;
+  const m = await client.madrasah.findUnique({ where: { id: madrasahId }, select: { pengawasId: true } });
+  if (!m || m.pengawasId !== Number(pengawasId)) {
+    throw new HttpError(403, 'NOT_BINAAN', 'Madrasah ini bukan binaan Anda');
+  }
+}
+
+const validatorLabel = (pengawasId) => (pengawasId ? 'Pengawas' : 'Admin');
+
 function requireAlasan(alasan, field = 'alasan') {
   if (!alasan || String(alasan).trim().length === 0) {
     throw new HttpError(400, 'MISSING_ALASAN', `${field} wajib diisi`);
@@ -33,8 +48,8 @@ function requireAlasan(alasan, field = 'alasan') {
 }
 
 // ---------- GET /api/admin/validasi ----------
-export async function getValidasiQueue(query = {}) {
-  const { status, madrasahId, indikatorId, periodeId, q, kelompok } = query;
+export async function getValidasiQueue(query = {}, { pengawasId } = {}) {
+  const { status, madrasahId, indikatorId, indikator, periodeId, q, kelompok } = query;
   const { page, limit, skip } = parsePagination(query);
 
   const where = { deletedAt: null };
@@ -43,18 +58,22 @@ export async function getValidasiQueue(query = {}) {
   if (statusFilter) where.status = statusFilter;
   if (madrasahId) where.madrasahId = parseInt(madrasahId, 10);
   if (indikatorId) where.indikatorId = parseInt(indikatorId, 10);
+  // indikator=<slug> — FilterBar memakai slug (kode stabil), bukan id numerik.
+  if (indikator) where.indikator = { slug: String(indikator) };
   if (periodeId) where.periodeId = parseInt(periodeId, 10);
   if (kelompok) {
     const canonical = normalizeKelompok(kelompok);
     if (!canonical) throw new HttpError(400, 'INVALID_KELOMPOK', 'Kelompok tidak valid');
     where.madrasah = { kelompok: canonical };
   }
+  if (pengawasId) where.madrasah = { ...where.madrasah, pengawasId: Number(pengawasId) };
   if (q && String(q).trim().length > 0) {
     const keyword = String(q).trim();
     where.OR = [
       { namaKegiatan: { contains: keyword } },
       { namaPeserta: { contains: keyword } },
       { institusi: { contains: keyword } },
+      { madrasah: { namaMadrasah: { contains: keyword } } },
     ];
   }
 
@@ -67,18 +86,20 @@ export async function getValidasiQueue(query = {}) {
         createdBy: { select: { id: true, nip: true, name: true, email: true } },
         periode: { select: { id: true, namaPeriode: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      // Antrean menunggu: terlama dulu (FIFO); status lain: terbaru dulu.
+      orderBy: { createdAt: statusFilter === 'menunggu' ? 'asc' : 'desc' },
       skip,
       take: limit,
     }),
     prisma.submissionItem.count({ where }),
   ]);
 
-  return { data, total, page, limit };
+  // skorPreview: kontribusi skor bila disetujui, dengan bobot periode (pengawas & admin).
+  return { data: await attachSkorPreview(data), total, page, limit };
 }
 
 // ---------- POST /api/admin/validasi/:id/approve ----------
-export async function approveSubmission({ id, adminId, ip }) {
+export async function approveSubmission({ id, adminId, ip, pengawasId }) {
   const itemId = parseInt(id, 10);
   if (!Number.isFinite(itemId)) throw new HttpError(400, 'INVALID_ID', 'ID tidak valid');
 
@@ -86,6 +107,7 @@ export async function approveSubmission({ id, adminId, ip }) {
     const item = await tx.submissionItem.findUnique({ where: { id: itemId } });
     if (!item) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Submission tidak ditemukan');
     if (item.deletedAt) throw new HttpError(400, 'ALREADY_DELETED', 'Submission sudah dihapus');
+    await assertBinaan(tx, item.madrasahId, pengawasId);
     if (item.status !== 'menunggu') throw new HttpError(400, 'INVALID_STATUS', `Hanya status menunggu yang bisa di-approve (saat ini: ${item.status})`);
 
     const dataSebelum = { status: item.status };
@@ -104,7 +126,7 @@ export async function approveSubmission({ id, adminId, ip }) {
     await createNotification(
       item.createdById,
       'submission_approved',
-      `Capaian "${item.namaKegiatan || 'tanpa judul'}" disetujui Admin dan masuk perhitungan skor.`,
+      `Capaian "${item.namaKegiatan || 'tanpa judul'}" disetujui ${validatorLabel(pengawasId)} dan masuk perhitungan skor.`,
       tx,
     );
 
@@ -126,7 +148,7 @@ export async function approveSubmission({ id, adminId, ip }) {
 }
 
 // ---------- POST /api/admin/validasi/:id/reject ----------
-export async function rejectSubmission({ id, adminId, alasan, ip }) {
+export async function rejectSubmission({ id, adminId, alasan, ip, pengawasId }) {
   const itemId = parseInt(id, 10);
   if (!Number.isFinite(itemId)) throw new HttpError(400, 'INVALID_ID', 'ID tidak valid');
   const cleanAlasan = requireAlasan(alasan, 'alasan');
@@ -135,6 +157,7 @@ export async function rejectSubmission({ id, adminId, alasan, ip }) {
     const item = await tx.submissionItem.findUnique({ where: { id: itemId } });
     if (!item) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Submission tidak ditemukan');
     if (item.deletedAt) throw new HttpError(400, 'ALREADY_DELETED', 'Submission sudah dihapus');
+    await assertBinaan(tx, item.madrasahId, pengawasId);
     if (item.status !== 'menunggu') throw new HttpError(400, 'INVALID_STATUS', `Hanya status menunggu yang bisa di-reject (saat ini: ${item.status})`);
 
     const dataSebelum = { status: item.status };
@@ -154,7 +177,7 @@ export async function rejectSubmission({ id, adminId, alasan, ip }) {
     await createNotification(
       item.createdById,
       'submission_rejected',
-      `Capaian "${item.namaKegiatan || 'tanpa judul'}" ditolak Admin. Alasan: ${cleanAlasan}`,
+      `Capaian "${item.namaKegiatan || 'tanpa judul'}" ditolak ${validatorLabel(pengawasId)}. Alasan: ${cleanAlasan}`,
       tx,
     );
 
@@ -178,7 +201,7 @@ export async function rejectSubmission({ id, adminId, alasan, ip }) {
 
 // ---------- POST /api/admin/validasi/:id/revoke ----------
 // Keputusan resmi: disetujui -> ditolak + alasanPenolakan = alasan revoke (agar Operator bisa edit-resubmit via US4)
-export async function revokeSubmission({ id, adminId, alasan, ip }) {
+export async function revokeSubmission({ id, adminId, alasan, ip, pengawasId }) {
   const itemId = parseInt(id, 10);
   if (!Number.isFinite(itemId)) throw new HttpError(400, 'INVALID_ID', 'ID tidak valid');
   const cleanAlasan = requireAlasan(alasan, 'alasan');
@@ -187,6 +210,7 @@ export async function revokeSubmission({ id, adminId, alasan, ip }) {
     const item = await tx.submissionItem.findUnique({ where: { id: itemId } });
     if (!item) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Submission tidak ditemukan');
     if (item.deletedAt) throw new HttpError(400, 'ALREADY_DELETED', 'Submission sudah dihapus');
+    await assertBinaan(tx, item.madrasahId, pengawasId);
     if (item.status !== 'disetujui') throw new HttpError(400, 'INVALID_STATUS', `Hanya status disetujui yang bisa di-revoke (saat ini: ${item.status})`);
 
     const dataSebelum = { status: item.status };
@@ -205,7 +229,7 @@ export async function revokeSubmission({ id, adminId, alasan, ip }) {
     await createNotification(
       item.createdById,
       'submission_revoked',
-      `Capaian "${item.namaKegiatan || 'tanpa judul'}" dicabut Admin. Alasan: ${cleanAlasan}`,
+      `Capaian "${item.namaKegiatan || 'tanpa judul'}" dicabut ${validatorLabel(pengawasId)}. Alasan: ${cleanAlasan}`,
       tx,
     );
 
@@ -228,7 +252,7 @@ export async function revokeSubmission({ id, adminId, alasan, ip }) {
 }
 
 // ---------- GET /api/admin/delete-requests ----------
-export async function getDeleteRequestsQueue(query = {}) {
+export async function getDeleteRequestsQueue(query = {}, { pengawasId } = {}) {
   const { status, madrasahId, periodeId, q, page: qPage, limit: qLimit } = query;
   const { page, limit, skip } = parsePagination({ page: qPage, limit: qLimit });
 
@@ -237,11 +261,17 @@ export async function getDeleteRequestsQueue(query = {}) {
   if (statusFilter) where.status = statusFilter;
   if (q && String(q).trim().length > 0) {
     const keyword = String(q).trim();
-    where.OR = [{ alasan: { contains: keyword } }, { alasanAdmin: { contains: keyword } }];
+    where.OR = [
+      { alasan: { contains: keyword } },
+      { alasanAdmin: { contains: keyword } },
+      { submissionItem: { namaKegiatan: { contains: keyword } } },
+      { submissionItem: { madrasah: { namaMadrasah: { contains: keyword } } } },
+    ];
   }
   // Filter via relation submissionItem
-  if (madrasahId || periodeId) {
+  if (madrasahId || periodeId || pengawasId) {
     where.submissionItem = {};
+    if (pengawasId) where.submissionItem.madrasah = { pengawasId: Number(pengawasId) };
     if (madrasahId) where.submissionItem.madrasahId = parseInt(madrasahId, 10);
     if (periodeId) where.submissionItem.periodeId = parseInt(periodeId, 10);
   }
@@ -260,7 +290,7 @@ export async function getDeleteRequestsQueue(query = {}) {
         requestedBy: { select: { id: true, nip: true, name: true, email: true } },
         reviewedBy: { select: { id: true, nip: true, name: true, email: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: statusFilter === 'menunggu' ? 'asc' : 'desc' },
       skip,
       take: limit,
     }),
@@ -271,7 +301,7 @@ export async function getDeleteRequestsQueue(query = {}) {
 }
 
 // ---------- POST /api/admin/delete-requests/:id/approve ----------
-export async function approveDeleteRequest({ id, adminId, ip }) {
+export async function approveDeleteRequest({ id, adminId, ip, pengawasId }) {
   const reqId = parseInt(id, 10);
   if (!Number.isFinite(reqId)) throw new HttpError(400, 'INVALID_ID', 'ID tidak valid');
 
@@ -283,6 +313,7 @@ export async function approveDeleteRequest({ id, adminId, ip }) {
     if (!req) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Permintaan hapus tidak ditemukan');
     if (req.status !== 'menunggu') throw new HttpError(400, 'INVALID_STATUS', `Hanya status menunggu yang bisa di-approve (saat ini: ${req.status})`);
     if (!req.submissionItem) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Submission terkait tidak ditemukan');
+    await assertBinaan(tx, req.submissionItem.madrasahId, pengawasId);
     if (req.submissionItem.deletedAt) throw new HttpError(400, 'ALREADY_DELETED', 'Submission sudah dihapus sebelumnya');
     if (req.submissionItem.status !== 'disetujui') throw new HttpError(400, 'INVALID_ITEM_STATUS', 'Hanya submission berstatus disetujui yang bisa dihapus');
 
@@ -325,7 +356,7 @@ export async function approveDeleteRequest({ id, adminId, ip }) {
 }
 
 // ---------- POST /api/admin/delete-requests/:id/reject ----------
-export async function rejectDeleteRequest({ id, adminId, alasan, ip }) {
+export async function rejectDeleteRequest({ id, adminId, alasan, ip, pengawasId }) {
   const reqId = parseInt(id, 10);
   if (!Number.isFinite(reqId)) throw new HttpError(400, 'INVALID_ID', 'ID tidak valid');
   const cleanAlasan = requireAlasan(alasan, 'alasan');
@@ -333,9 +364,11 @@ export async function rejectDeleteRequest({ id, adminId, alasan, ip }) {
   return prisma.$transaction(async (tx) => {
     const req = await tx.deleteRequest.findUnique({
       where: { id: reqId },
-      include: { submissionItem: { select: { namaKegiatan: true } } },
+      include: { submissionItem: { select: { namaKegiatan: true, madrasahId: true } } },
     });
     if (!req) throw new HttpError(404, 'REQUEST_NOT_FOUND', 'Permintaan hapus tidak ditemukan');
+    if (req.submissionItem) await assertBinaan(tx, req.submissionItem.madrasahId, pengawasId);
+    else if (pengawasId) throw new HttpError(403, 'NOT_BINAAN', 'Madrasah ini bukan binaan Anda');
     if (req.status !== 'menunggu') throw new HttpError(400, 'INVALID_STATUS', `Hanya status menunggu yang bisa di-reject (saat ini: ${req.status})`);
 
     const dataSebelum = { status: req.status };
@@ -351,7 +384,7 @@ export async function rejectDeleteRequest({ id, adminId, alasan, ip }) {
     await createNotification(
       req.requestedById,
       'delete_request_rejected',
-      `Permintaan hapus ditolak Admin.${req.submissionItem ? ` Capaian "${req.submissionItem.namaKegiatan || 'tanpa judul'}" tetap tersimpan.` : ''} Alasan: ${cleanAlasan}`,
+      `Permintaan hapus ditolak ${validatorLabel(pengawasId)}.${req.submissionItem ? ` Capaian "${req.submissionItem.namaKegiatan || 'tanpa judul'}" tetap tersimpan.` : ''} Alasan: ${cleanAlasan}`,
       tx,
     );
 

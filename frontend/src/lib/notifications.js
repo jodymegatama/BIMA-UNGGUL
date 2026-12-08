@@ -29,4 +29,21 @@ export async function fetchNotifications() {
   }));
 }
 
-export default { fetchNotificationsRaw, fetchNotifications };
+
+/**
+ * Halaman tujuan saat notifikasi diklik. zoneBase: '/admin' | '/pengawas' | '/operator'.
+ * null = tidak ada halaman khusus (cukup ditandai dibaca).
+ */
+export function notifLink(tipe = '', zoneBase = '/operator') {
+  if (zoneBase === '/operator') {
+    if (tipe.startsWith('delete_request_')) return '/operator/hapus-data';
+    if (tipe.startsWith('submission_')) return '/operator/riwayat';
+    return null;
+  }
+  if (tipe === 'account_registered') return zoneBase === '/admin' ? '/admin/akun' : null;
+  if (tipe.startsWith('delete_request')) return `${zoneBase}/hapus-data`;
+  if (tipe.startsWith('submission')) return `${zoneBase}/validasi`;
+  return null;
+}
+
+export default { fetchNotificationsRaw, fetchNotifications, notifLink };
