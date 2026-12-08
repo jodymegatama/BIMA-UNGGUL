@@ -14,7 +14,7 @@
  *   MA: 3 negeri + 10 swasta = 13
  *  grup negeri se-realita Kab. Pasuruan (MIN 2, MTsN 4, MAN 3).
  *
- * Idempoten: upsert by nomorMadrasah; submission hanya dibuat bila periode
+ * Idempoten: upsert by nsm; submission hanya dibuat bila periode
  * target belum punya submission; bobot di-upsert ke nilai varian demo
  * (nilai di periode target adalah data demo dev — bukan set riil admin).
  * Run: node prisma/seed-demo.js | JANGAN di produksi.
@@ -29,50 +29,50 @@ const TARGET_PERIODE = '2026/2027';
 
 const MADRASAH_DEMO = [
   // ===================== MI NEGERI (2) =====================
-  { nomorMadrasah: 'BMU-950101', namaMadrasah: 'MIN 1 Pasuruan', jenjang: 'MI', statusKepemilikan: 'Negeri', jumlahSiswa: 240, alamat: 'Jl. Hasan Munadi Banggle Gunung Gangsir, Kec. Beji' },
-  { nomorMadrasah: 'BMU-950102', namaMadrasah: 'MIN 2 Pasuruan', jenjang: 'MI', statusKepemilikan: 'Negeri', jumlahSiswa: 320, alamat: 'Jl. Perempatan 19 Bulusari, Kec. Gempol' },
+  { nsm: 'BMU-950101', namaMadrasah: 'MIN 1 Pasuruan', jenjang: 'MI', statusKepemilikan: 'Negeri', jumlahSiswa: 240, alamat: 'Jl. Hasan Munadi Banggle Gunung Gangsir, Kec. Beji' },
+  { nsm: 'BMU-950102', namaMadrasah: 'MIN 2 Pasuruan', jenjang: 'MI', statusKepemilikan: 'Negeri', jumlahSiswa: 320, alamat: 'Jl. Perempatan 19 Bulusari, Kec. Gempol' },
   // ===================== MI SWASTA (10) =====================
-  { nomorMadrasah: 'BMU-950111', namaMadrasah: 'MIS Persis Bangil', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 180, alamat: 'Jl. Pattimura 183 Pogar, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950112', namaMadrasah: 'MIS Abdussalam', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 150, alamat: 'Jl. Kalisari 3 Bekacak, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950113', namaMadrasah: 'MIS Darullughah Wadda\'wah', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 220, alamat: 'Jl. Raya Raci 51 Raci, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950114', namaMadrasah: 'MIS Miftahul Anwar', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 130, alamat: 'Jl. Bader 15 Kalianyar, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950115', namaMadrasah: 'MIS Riyadlul Ulum', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 120, alamat: 'Jl. Salak 405 Kidul Dalem, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950116', namaMadrasah: 'MIS NU Miftahul Ulum Tunggulwulung', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 160, alamat: 'Dusun Rejoso Tunggul Wulung, Kec. Pandaan' },
-  { nomorMadrasah: 'BMU-950117', namaMadrasah: 'MIS Maarif NU Durensewu', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 140, alamat: 'Jl. Mendalan Durensewu, Kec. Pandaan' },
-  { nomorMadrasah: 'BMU-950118', namaMadrasah: 'MIS NU Thohiriyah Wedoro', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 110, alamat: 'Dusun Wedoro, Kec. Pandaan' },
-  { nomorMadrasah: 'BMU-950119', namaMadrasah: 'MIS Darul Ulum II', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 95, alamat: 'Jl. Barat Sungai 39 Kalisat, Kec. Rembang' },
-  { nomorMadrasah: 'BMU-950120', namaMadrasah: 'MIS Ma\'arif Kraton', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 105, alamat: 'Kec. Kraton' },
+  { nsm: 'BMU-950111', namaMadrasah: 'MIS Persis Bangil', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 180, alamat: 'Jl. Pattimura 183 Pogar, Kec. Bangil' },
+  { nsm: 'BMU-950112', namaMadrasah: 'MIS Abdussalam', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 150, alamat: 'Jl. Kalisari 3 Bekacak, Kec. Bangil' },
+  { nsm: 'BMU-950113', namaMadrasah: 'MIS Darullughah Wadda\'wah', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 220, alamat: 'Jl. Raya Raci 51 Raci, Kec. Bangil' },
+  { nsm: 'BMU-950114', namaMadrasah: 'MIS Miftahul Anwar', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 130, alamat: 'Jl. Bader 15 Kalianyar, Kec. Bangil' },
+  { nsm: 'BMU-950115', namaMadrasah: 'MIS Riyadlul Ulum', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 120, alamat: 'Jl. Salak 405 Kidul Dalem, Kec. Bangil' },
+  { nsm: 'BMU-950116', namaMadrasah: 'MIS NU Miftahul Ulum Tunggulwulung', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 160, alamat: 'Dusun Rejoso Tunggul Wulung, Kec. Pandaan' },
+  { nsm: 'BMU-950117', namaMadrasah: 'MIS Maarif NU Durensewu', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 140, alamat: 'Jl. Mendalan Durensewu, Kec. Pandaan' },
+  { nsm: 'BMU-950118', namaMadrasah: 'MIS NU Thohiriyah Wedoro', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 110, alamat: 'Dusun Wedoro, Kec. Pandaan' },
+  { nsm: 'BMU-950119', namaMadrasah: 'MIS Darul Ulum II', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 95, alamat: 'Jl. Barat Sungai 39 Kalisat, Kec. Rembang' },
+  { nsm: 'BMU-950120', namaMadrasah: 'MIS Ma\'arif Kraton', jenjang: 'MI', statusKepemilikan: 'Swasta', jumlahSiswa: 105, alamat: 'Kec. Kraton' },
   // ===================== MTS NEGERI (4) =====================
-  { nomorMadrasah: 'BMU-950201', namaMadrasah: 'MTsN 1 Pasuruan', jenjang: 'MTs', statusKepemilikan: 'Negeri', jumlahSiswa: 520, alamat: 'Jl. Bader No.1 Kalirejo, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950202', namaMadrasah: 'MTsN 2 Pasuruan', jenjang: 'MTs', statusKepemilikan: 'Negeri', jumlahSiswa: 480, alamat: 'Jl. Urip Sumoharjo, Kec. Pandaan' },
-  { nomorMadrasah: 'BMU-950203', namaMadrasah: 'MTsN 3 Pasuruan', jenjang: 'MTs', statusKepemilikan: 'Negeri', jumlahSiswa: 300, alamat: 'Jl. Trawas Lumbangrejo, Kec. Prigen' },
-  { nomorMadrasah: 'BMU-950204', namaMadrasah: 'MTsN Pohjentrek', jenjang: 'MTs', statusKepemilikan: 'Negeri', jumlahSiswa: 260, alamat: 'Kec. Pohjentrek' },
+  { nsm: 'BMU-950201', namaMadrasah: 'MTsN 1 Pasuruan', jenjang: 'MTs', statusKepemilikan: 'Negeri', jumlahSiswa: 520, alamat: 'Jl. Bader No.1 Kalirejo, Kec. Bangil' },
+  { nsm: 'BMU-950202', namaMadrasah: 'MTsN 2 Pasuruan', jenjang: 'MTs', statusKepemilikan: 'Negeri', jumlahSiswa: 480, alamat: 'Jl. Urip Sumoharjo, Kec. Pandaan' },
+  { nsm: 'BMU-950203', namaMadrasah: 'MTsN 3 Pasuruan', jenjang: 'MTs', statusKepemilikan: 'Negeri', jumlahSiswa: 300, alamat: 'Jl. Trawas Lumbangrejo, Kec. Prigen' },
+  { nsm: 'BMU-950204', namaMadrasah: 'MTsN Pohjentrek', jenjang: 'MTs', statusKepemilikan: 'Negeri', jumlahSiswa: 260, alamat: 'Kec. Pohjentrek' },
   // ===================== MTS SWASTA (10) =====================
-  { nomorMadrasah: 'BMU-950211', namaMadrasah: 'MTsS Al Hikmah Bangil', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 210, alamat: 'Jl. Plaosan 725 Kersikan, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950212', namaMadrasah: 'MTS Assa Diyah Bangil', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 190, alamat: 'Jl. Supriyadi 173 Pogar, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950213', namaMadrasah: 'MTsS Ma\'arif Bangil', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 170, alamat: 'Jl. Jeruk 578 Kidul Dalem, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950214', namaMadrasah: 'MTS Salafiyah 2', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 160, alamat: 'Jl. Musing 637A Kauman, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950215', namaMadrasah: 'MTsS Persis 1', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 230, alamat: 'Jl. Jaksa Agung Suprapto 223 Gempeng, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950216', namaMadrasah: 'MTsS Persis 2', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 200, alamat: 'Jl. Pattimura 185 Pogar, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950217', namaMadrasah: 'MTsS KH. A. Wahid Hasyim', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 150, alamat: 'Jl. Tongkol 32B, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950218', namaMadrasah: 'MTsS NU At-Thohiriyah', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 140, alamat: 'Ketanen, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950219', namaMadrasah: 'MTsS Darul Ulum', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 180, alamat: 'Jl. Cucut 145 Bendo Mungal, Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950220', namaMadrasah: 'MTsS Salafiyah', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 170, alamat: 'Jl. Kauman 274 Kauman, Kec. Bangil' },
+  { nsm: 'BMU-950211', namaMadrasah: 'MTsS Al Hikmah Bangil', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 210, alamat: 'Jl. Plaosan 725 Kersikan, Kec. Bangil' },
+  { nsm: 'BMU-950212', namaMadrasah: 'MTS Assa Diyah Bangil', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 190, alamat: 'Jl. Supriyadi 173 Pogar, Kec. Bangil' },
+  { nsm: 'BMU-950213', namaMadrasah: 'MTsS Ma\'arif Bangil', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 170, alamat: 'Jl. Jeruk 578 Kidul Dalem, Kec. Bangil' },
+  { nsm: 'BMU-950214', namaMadrasah: 'MTS Salafiyah 2', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 160, alamat: 'Jl. Musing 637A Kauman, Kec. Bangil' },
+  { nsm: 'BMU-950215', namaMadrasah: 'MTsS Persis 1', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 230, alamat: 'Jl. Jaksa Agung Suprapto 223 Gempeng, Kec. Bangil' },
+  { nsm: 'BMU-950216', namaMadrasah: 'MTsS Persis 2', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 200, alamat: 'Jl. Pattimura 185 Pogar, Kec. Bangil' },
+  { nsm: 'BMU-950217', namaMadrasah: 'MTsS KH. A. Wahid Hasyim', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 150, alamat: 'Jl. Tongkol 32B, Kec. Bangil' },
+  { nsm: 'BMU-950218', namaMadrasah: 'MTsS NU At-Thohiriyah', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 140, alamat: 'Ketanen, Kec. Bangil' },
+  { nsm: 'BMU-950219', namaMadrasah: 'MTsS Darul Ulum', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 180, alamat: 'Jl. Cucut 145 Bendo Mungal, Kec. Bangil' },
+  { nsm: 'BMU-950220', namaMadrasah: 'MTsS Salafiyah', jenjang: 'MTs', statusKepemilikan: 'Swasta', jumlahSiswa: 170, alamat: 'Jl. Kauman 274 Kauman, Kec. Bangil' },
   // ===================== MA NEGERI (3) =====================
-  { nomorMadrasah: 'BMU-950301', namaMadrasah: 'MAN 1 Pasuruan', jenjang: 'MA', statusKepemilikan: 'Negeri', jumlahSiswa: 620, alamat: 'Kec. Beji' },
-  { nomorMadrasah: 'BMU-950302', namaMadrasah: 'MAN 2 Pasuruan', jenjang: 'MA', statusKepemilikan: 'Negeri', jumlahSiswa: 580, alamat: 'Jl. Ponpes Al-Yasini Ngabar, Kec. Kraton' },
-  { nomorMadrasah: 'BMU-950303', namaMadrasah: 'MAN Insan Cendekia Pasuruan', jenjang: 'MA', statusKepemilikan: 'Negeri', jumlahSiswa: 420, alamat: 'Kec. Grati' },
+  { nsm: 'BMU-950301', namaMadrasah: 'MAN 1 Pasuruan', jenjang: 'MA', statusKepemilikan: 'Negeri', jumlahSiswa: 620, alamat: 'Kec. Beji' },
+  { nsm: 'BMU-950302', namaMadrasah: 'MAN 2 Pasuruan', jenjang: 'MA', statusKepemilikan: 'Negeri', jumlahSiswa: 580, alamat: 'Jl. Ponpes Al-Yasini Ngabar, Kec. Kraton' },
+  { nsm: 'BMU-950303', namaMadrasah: 'MAN Insan Cendekia Pasuruan', jenjang: 'MA', statusKepemilikan: 'Negeri', jumlahSiswa: 420, alamat: 'Kec. Grati' },
   // ===================== MA SWASTA (10) =====================
-  { nomorMadrasah: 'BMU-950311', namaMadrasah: 'MAS Yayasan Tarbiyah Islam Nguling', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 190, alamat: 'Kec. Nguling' },
-  { nomorMadrasah: 'BMU-950312', namaMadrasah: 'MAS Sunan Giri', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 160, alamat: 'Kec. Lekok' },
-  { nomorMadrasah: 'BMU-950313', namaMadrasah: 'MAS Nahdlatul Ulama Lekok', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 150, alamat: 'Kec. Lekok' },
-  { nomorMadrasah: 'BMU-950314', namaMadrasah: 'MAS MINU', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 170, alamat: 'Kec. Bangil' },
-  { nomorMadrasah: 'BMU-950315', namaMadrasah: 'MAS Darul Hikmah', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 140, alamat: 'Kabupaten Pasuruan' },
-  { nomorMadrasah: 'BMU-950316', namaMadrasah: 'MAS Nurul Badri', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 130, alamat: 'Kabupaten Pasuruan' },
-  { nomorMadrasah: 'BMU-950317', namaMadrasah: 'MAS Almasa', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 165, alamat: 'Kabupaten Pasuruan' },
-  { nomorMadrasah: 'BMU-950318', namaMadrasah: 'MAS Ma\'arif An-Nur', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 145, alamat: 'Kabupaten Pasuruan' },
-  { nomorMadrasah: 'BMU-950319', namaMadrasah: 'MAS Ma\'arif Rejoso', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 155, alamat: 'Kec. Rejoso' },
-  { nomorMadrasah: 'BMU-950320', namaMadrasah: 'MAS Asadiyah Kraton', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 185, alamat: 'Kec. Kraton' },
+  { nsm: 'BMU-950311', namaMadrasah: 'MAS Yayasan Tarbiyah Islam Nguling', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 190, alamat: 'Kec. Nguling' },
+  { nsm: 'BMU-950312', namaMadrasah: 'MAS Sunan Giri', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 160, alamat: 'Kec. Lekok' },
+  { nsm: 'BMU-950313', namaMadrasah: 'MAS Nahdlatul Ulama Lekok', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 150, alamat: 'Kec. Lekok' },
+  { nsm: 'BMU-950314', namaMadrasah: 'MAS MINU', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 170, alamat: 'Kec. Bangil' },
+  { nsm: 'BMU-950315', namaMadrasah: 'MAS Darul Hikmah', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 140, alamat: 'Kabupaten Pasuruan' },
+  { nsm: 'BMU-950316', namaMadrasah: 'MAS Nurul Badri', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 130, alamat: 'Kabupaten Pasuruan' },
+  { nsm: 'BMU-950317', namaMadrasah: 'MAS Almasa', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 165, alamat: 'Kabupaten Pasuruan' },
+  { nsm: 'BMU-950318', namaMadrasah: 'MAS Ma\'arif An-Nur', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 145, alamat: 'Kabupaten Pasuruan' },
+  { nsm: 'BMU-950319', namaMadrasah: 'MAS Ma\'arif Rejoso', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 155, alamat: 'Kec. Rejoso' },
+  { nsm: 'BMU-950320', namaMadrasah: 'MAS Asadiyah Kraton', jenjang: 'MA', statusKepemilikan: 'Swasta', jumlahSiswa: 185, alamat: 'Kec. Kraton' },
 ];
 
 // Bobot bervariasi per indikator (mirip testScoring) — skor demo jadi
@@ -159,15 +159,15 @@ async function main() {
   }
   console.log(`✓ Bobot varian demo di-upsert (${BOBOT_DEMO.length} indikator)`);
 
-  // 4. Madrasah demo (upsert by nomorMadrasah)
+  // 4. Madrasah demo (upsert by nsm)
   const madrasahList = [];
   for (const m of MADRASAH_DEMO) {
     const row = await prisma.madrasah.upsert({
-      where: { nomorMadrasah: m.nomorMadrasah },
+      where: { nsm: m.nsm },
       update: { kelompok: m.jenjang },
       create: {
         ...m,
-        slug: `${slugify(m.namaMadrasah)}-${m.nomorMadrasah.slice(-3)}`,
+        slug: `${slugify(m.namaMadrasah)}-${m.nsm.slice(-3)}`,
         kelompok: m.jenjang,
       },
     });

@@ -62,7 +62,7 @@ export async function getValidasiQueue(query = {}) {
     prisma.submissionItem.findMany({
       where,
       include: {
-        madrasah: { select: { id: true, nomorMadrasah: true, namaMadrasah: true, kelompok: true, slug: true } },
+        madrasah: { select: { id: true, nsm: true, namaMadrasah: true, kelompok: true, slug: true } },
         indikator: { select: { id: true, kode: true, slug: true, nama: true, tipeFormula: true } },
         createdBy: { select: { id: true, nip: true, name: true, email: true } },
         periode: { select: { id: true, namaPeriode: true } },
@@ -252,7 +252,7 @@ export async function getDeleteRequestsQueue(query = {}) {
       include: {
         submissionItem: {
           include: {
-            madrasah: { select: { id: true, nomorMadrasah: true, namaMadrasah: true, kelompok: true } },
+            madrasah: { select: { id: true, nsm: true, namaMadrasah: true, kelompok: true } },
             indikator: { select: { id: true, kode: true, slug: true, nama: true } },
             periode: { select: { id: true, namaPeriode: true } },
           },

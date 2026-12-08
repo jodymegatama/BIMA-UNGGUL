@@ -10,7 +10,7 @@ function SortIcon({ active, dir }) {
 
 /**
  * LeaderboardTable — peringkat #4 ke atas
- * Kolom: Rank, Madrasah (nama + BMU + badge negeri/swasta), Skor, Approved, Updated (tie-breaker), Aksi
+ * Kolom: Rank, Madrasah (nama + NSM + badge negeri/swasta), Skor, Approved, Updated (tie-breaker), Aksi
  * Sortable: skor (default), approved, updatedAt
  */
 export default function LeaderboardTable({ data = [] }) {
@@ -60,7 +60,7 @@ export default function LeaderboardTable({ data = [] }) {
           </span>
           <div>
             <div className="text-[13px] font-black text-charcoal leading-none">Peringkat #4 ke atas</div>
-            <div className="text-[11px] font-bold text-pencil">Tie-breaker: skor → approved → waktu → BMU ID</div>
+            <div className="text-[11px] font-bold text-pencil">Tie-breaker: skor → approved → waktu → NSM ID</div>
           </div>
         </div>
         <span className="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-bold text-pencil bg-white border-2 border-zinc-200 rounded-full px-3 h-7">

@@ -5,7 +5,7 @@ import { formatSkor } from '../../../lib/format';
 
 /**
  * ProfileHeader — header profil madrasah (PRD US9)
- * - Breadcrumb, nama, badge kelompok, BMU, ranking + skor total highlight (mirip podium card)
+ * - Breadcrumb, nama, badge kelompok, NSM, ranking + skor total highlight (mirip podium card)
  * - Tidak menampilkan link bukti sama sekali
  */
 export default function ProfileHeader({ madrasah, periode = '2026/2027' }) {

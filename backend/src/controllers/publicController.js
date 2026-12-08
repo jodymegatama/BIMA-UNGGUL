@@ -77,7 +77,44 @@ export async function madrasahDetail(req,res){
   res.json({ madrasah, periode, skor, prestasi, ranking });
 }
 
-export default { leaderboard, madrasahDetail, listPeriodePublik, statsPublik };
+/**
+ * GET /api/master-madrasah?q=&jenjang=&limit= — daftar NSM untuk form pendaftaran operator.
+ * Hanya madrasah aktif (belum di-soft-delete). `terdaftar` menandai NSM yang sudah punya akun.
+ */
+export async function masterMadrasah(req, res) {
+  const q = req.query.q ? String(req.query.q).trim() : '';
+  const jenjang = req.query.jenjang ? normalizeKelompok(String(req.query.jenjang)) : null;
+  let limit = parseInt(req.query.limit, 10);
+  if (!Number.isFinite(limit) || limit < 1) limit = 20;
+  if (limit > 50) limit = 50;
+
+  const where = { deletedAt: null };
+  if (jenjang) where.kelompok = jenjang;
+  if (q) {
+    where.OR = [
+      { nsm: { contains: q } },
+      { namaMadrasah: { contains: q } },
+      { kecamatan: { contains: q } },
+    ];
+  }
+
+  const rows = await prisma.madrasah.findMany({
+    where,
+    orderBy: { nsm: 'asc' },
+    take: limit,
+    select: {
+      id: true, nsm: true, namaMadrasah: true, jenjang: true, statusKepemilikan: true,
+      alamat: true, kecamatan: true, kelompok: true, slug: true,
+      _count: { select: { users: true } },
+    },
+  });
+
+  res.json({
+    data: rows.map(({ _count, ...m }) => ({ ...m, terdaftar: _count.users > 0 })),
+  });
+}
+
+export default { leaderboard, madrasahDetail, listPeriodePublik, statsPublik, masterMadrasah };
 /**
  * GET /api/periode — daftar periode untuk FilterBar publik (id + nama + statusEfektif).
  * Publik hanya melihat periode yang masih relevan (tidak finalisasi/arsip) —

@@ -27,8 +27,8 @@ const STEPS = [
           Buka halaman <b>Pendaftaran</b> dan lengkapi dua bagian berikut:
         </p>
         <ul className="mt-2 space-y-1 list-disc pl-5">
-          <li><b>Data Akun</b> — email (dipakai sebagai identitas login), nama lengkap, No. Telepon/WhatsApp, password minimal 8 karakter beserta konfirmasinya.</li>
-          <li><b>Data Madrasah</b> — nama madrasah, alamat, jumlah siswa, jenjang (RA/MI/MTS/MA), dan status (Negeri/Swasta).</li>
+          <li><b>Data Akun</b> — NSM madrasah (12 digit, pilih dari daftar), nama lengkap, No. Telepon/WhatsApp. Email dan password opsional (kosong = password awal NSM).</li>
+          <li><b>Data Madrasah</b> — terisi otomatis dari NSM: nama madrasah, alamat, jenjang (RA/MI/MTs/MA), dan status (Negeri/Swasta).</li>
         </ul>
         <p className="mt-2">
           Centang pernyataan persetujuan, lalu klik tombol <b>Daftar</b>.
@@ -45,7 +45,7 @@ const STEPS = [
           Akun baru berstatus <b>menunggu_persetujuan</b> dan belum bisa login. Admin Kemenag akan memverifikasi data madrasah Anda.
         </p>
         <p className="mt-2">
-          Setelah disetujui, muncul notifikasi <b>&ldquo;Akun disetujui&rdquo;</b> dan madrasah Anda mendapat <b>BMU ID</b> yang aktif.
+          Setelah disetujui, muncul notifikasi <b>&ldquo;Akun disetujui&rdquo;</b>. Login memakai <b>NSM</b> madrasah Anda dengan password awal = NSM, lalu wajib mengganti password.
         </p>
       </>
     ),
@@ -53,11 +53,11 @@ const STEPS = [
   {
     icon: SignIn,
     title: 'Login & cek profil madrasah',
-    link: { to: '/login', label: 'Login dengan email & password' },
+    link: { to: '/login', label: 'Login dengan NSM & password' },
     body: (
       <>
         <p>
-          Login dengan email dan password Anda, lalu periksa halaman <b>Profil Madrasah</b>.
+          Login dengan <b>NSM</b> dan password Anda, ganti password awal bila diminta, lalu periksa halaman <b>Profil Madrasah</b>.
         </p>
         <ul className="mt-2 space-y-1 list-disc pl-5">
           <li>Yang bisa diedit: <b>nama madrasah</b>, <b>alamat</b>, dan <b>jumlah siswa</b>.</li>
@@ -162,7 +162,7 @@ const FAQS = [
   },
   {
     q: 'Lapor ke siapa jika mengalami kendala?',
-    a: 'Hubungi Seksi Pembinaan Madrasah (Pendma) Kemenag Kab. Pasuruan — kontak tersedia di footer halaman. Sertakan BMU ID madrasah dan tangkapan layar kendala agar lebih cepat ditangani.',
+    a: 'Hubungi Seksi Pembinaan Madrasah (Pendma) Kemenag Kab. Pasuruan — kontak tersedia di footer halaman. Sertakan NSM ID madrasah dan tangkapan layar kendala agar lebih cepat ditangani.',
   },
 ];
 
@@ -429,7 +429,7 @@ export default function Panduan() {
 
       {/* Baris kontak khusus versi cetak (pengganti CTA) */}
       <div className="hidden print:block pt-3 border-t-2 border-zinc-200 text-[11px] font-medium text-pencil">
-        Butuh bantuan? Hubungi <b>Seksi Pendma Kemenag Kabupaten Pasuruan</b> — sertakan BMU ID madrasah Anda.
+        Butuh bantuan? Hubungi <b>Seksi Pendma Kemenag Kabupaten Pasuruan</b> — sertakan NSM ID madrasah Anda.
       </div>
     </div>
   );

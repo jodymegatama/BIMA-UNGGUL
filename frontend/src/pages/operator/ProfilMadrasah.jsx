@@ -345,7 +345,7 @@ export default function ProfilMadrasah() {
           <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3">
             <div className="text-[11px] font-black tracking-wide text-faded uppercase">Nama lengkap</div>
             <div className="text-[13px] font-black text-charcoal mt-1">{user?.name || user?.namaLengkap || '—'}</div>
-            <div className="text-[11px] font-bold text-pencil">{user?.email || '—'}</div>
+            <div className="text-[11px] font-mono font-bold text-pencil">NSM {user?.nsm || '—'}{user?.email ? ` • ${user.email}` : ''}</div>
           </div>
           <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3">
             <div className="text-[11px] font-black tracking-wide text-faded uppercase flex items-center gap-1">
@@ -358,7 +358,7 @@ export default function ProfilMadrasah() {
         <div className="mt-3 rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 flex gap-2">
           <Info size={16} weight="regular" color="#777777" className="shrink-0 mt-0.5" />
           <p className="text-[11px] leading-5 font-medium text-pencil">
-            3 field di atas bisa diedit langsung tanpa approval. <b>Jenjang, status, BMU, slug, kelompok</b> tetap read-only — hubungi Admin Seksi Pendma jika perlu perubahan data pokok.
+            3 field di atas bisa diedit langsung tanpa approval. <b>Jenjang, status, NSM, slug, kelompok</b> tetap read-only — hubungi Admin Seksi Pendma jika perlu perubahan data pokok.
           </p>
         </div>
       </div>

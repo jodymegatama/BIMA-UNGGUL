@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { IdentificationCard, Envelope, Lock, Eye, EyeSlash, WarningCircle, CheckCircle, SpinnerGap, Buildings, ShieldCheck } from 'phosphor-react';
+import { IdentificationCard, Hash, Lock, Eye, EyeSlash, WarningCircle, CheckCircle, SpinnerGap, Buildings, ShieldCheck } from 'phosphor-react';
 import { useAuth } from '../../context/AuthContext';
 import { INDIKATORS } from '../../constants/indikator';
 
 /**
  * LoginForm - identitas + password, kondisional per role pill:
- * Operator Madrasah -> Email + password. Admin Seksi Pendma -> NIP + password.
+ * Operator Madrasah -> NSM (12 digit) + password. Admin Seksi Pendma -> NIP + password.
  */
 export default function LoginForm() {
   const navigate = useNavigate();
   const { login } = useAuth();
   const [role, setRole] = useState('operator'); // 'operator' | 'admin'
-  const [identity, setIdentity] = useState(''); // email (operator) atau NIP (admin)
+  const [identity, setIdentity] = useState(''); // NSM (operator) atau NIP (admin)
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -28,9 +28,9 @@ export default function LoginForm() {
     setSuccess('');
 
     const ident = identity.trim();
-    if (!ident) return setError(isOperator ? 'Email wajib diisi.' : 'NIP wajib diisi.');
+    if (!ident) return setError(isOperator ? 'NSM wajib diisi.' : 'NIP wajib diisi.');
     if (isOperator) {
-if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$/.test(ident)) return setError('Format email tidak valid.');
+      if (!/^[0-9]{12}$/.test(ident)) return setError('NSM harus 12 digit angka.');
     } else if (!/^[0-9]{8,18}$/.test(ident)) {
       return setError('NIP harus 8-18 digit angka.');
     }
@@ -39,9 +39,8 @@ if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$/.test(ident)) return set
 
     setLoading(true);
     try {
-      const creds = isOperator ? { email: ident } : { nip: ident };
+      const creds = isOperator ? { nsm: ident } : { nip: ident };
       const { user } = await login(creds, password);
-      // precise success by returned role (ignore pill, trust backend)
       const isAdmin = user?.role === 'admin';
       if (role === 'admin' && !isAdmin) {
         setError('Akun ini bukan Admin. Pilih pill Operator.');
@@ -51,19 +50,25 @@ if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$/.test(ident)) return set
         setError('Akun Admin - pilih pill Admin untuk masuk.');
         return;
       }
+      if (user?.mustChangePassword) {
+        setSuccess('Login berhasil - Anda wajib mengganti password...');
+        setTimeout(() => navigate('/ganti-password', { replace: true }), 100);
+        return;
+      }
       setSuccess('Login berhasil sebagai ' + (isAdmin ? 'Admin' : 'Operator') + ' - mengalihkan...');
       setTimeout(() => {
         if (isAdmin) navigate('/admin', { replace: true });
         else navigate('/operator', { replace: true });
       }, 100);
     } catch (err) {
-      // dummy trigger utk dev tanpa backend (khusus pill admin)
       if (!isOperator && ident === '00000000') {
         setError('NIP atau password salah. Periksa kembali.');
+      } else if (err.code === 'PASSWORD_CHANGE_REQUIRED') {
+        navigate('/ganti-password', { replace: true });
       } else if (err.code === 'ACCOUNT_NOT_APPROVED' || err.status === 403) {
         setError('Akun Anda masih Menunggu Persetujuan Admin. Hubungi Seksi Pendma.');
       } else if (err.status === 401) {
-        setError(err.message || (isOperator ? 'Email atau password salah. Periksa kembali.' : 'NIP atau password salah. Periksa kembali.'));
+        setError(err.message || (isOperator ? 'NSM atau password salah. Periksa kembali.' : 'NIP atau password salah. Periksa kembali.'));
       } else if (err.status === 429) {
         setError(err.message);
       } else {
@@ -123,29 +128,29 @@ if (!/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}$/.test(ident)) return set
         </div>
       )}
 
-      {/* Identitas: Email (Operator) / NIP (Admin) */}
+      {/* Identitas: NSM (Operator) / NIP (Admin) */}
       <div>
         <label htmlFor="identity" className="block text-[12px] font-black tracking-wide text-charcoal uppercase">
-          {isOperator ? 'Email' : 'NIP'}
+          {isOperator ? 'NSM' : 'NIP'}
         </label>
         <div className="relative mt-1.5">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-pencil">
-            {isOperator ? <Envelope size={18} weight="regular" color="#777777" /> : <IdentificationCard size={18} weight="regular" color="#777777" />}
+            {isOperator ? <Hash size={18} weight="regular" color="#777777" /> : <IdentificationCard size={18} weight="regular" color="#777777" />}
           </span>
           <input
             id="identity"
             name="identity"
-            type={isOperator ? 'email' : 'text'}
-            inputMode={isOperator ? 'email' : 'numeric'}
+            type="text"
+            inputMode="numeric"
             autoComplete="username"
-            placeholder={isOperator ? 'nama@madrasah.sch.id' : 'Contoh: 197812345678900001'}
+            placeholder={isOperator ? 'Contoh: 111235140001' : 'Contoh: 197812345678900001'}
             value={identity}
-            onChange={(e) => setIdentity(isOperator ? e.target.value : e.target.value.replace(/\D/g, '').slice(0, 18))}
+            onChange={(e) => setIdentity(e.target.value.replace(/\D/g, '').slice(0, isOperator ? 12 : 18))}
             className="w-full h-11 pl-10 pr-4 rounded-[12px] border-2 border-zinc-200 bg-white text-[14px] font-bold text-charcoal placeholder:text-faded focus:outline-none focus:border-eager focus:ring-2 focus:ring-eager/20 transition"
           />
         </div>
         <div className="text-[11px] font-medium text-faded mt-1.5">
-          {isOperator ? 'Email yang didaftarkan saat pengajuan akun.' : 'Hanya angka, 8-18 digit. Khusus Admin Seksi Pendma.'}
+          {isOperator ? 'Nomor Statistik Madrasah (12 digit) yang didaftarkan.' : 'Hanya angka, 8-18 digit. Khusus Admin Seksi Pendma.'}
         </div>
       </div>
 

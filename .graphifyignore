@@ -11,3 +11,7 @@
 
 # runtime Freebuff: log/pid watcher & preview - noise, jangan picu update semantik
 .freebuff/
+
+# Generated graphs and previous chat answers are history, not project sources.
+graphify-out/
+.cloud-attachments/

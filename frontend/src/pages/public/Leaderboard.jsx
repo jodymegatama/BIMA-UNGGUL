@@ -19,7 +19,7 @@ function mapRankingToUi(entry) {
     slug: entry.madrasah?.slug ?? '',
     skor: typeof entry.totalScore === 'number' ? entry.totalScore : Number(entry.totalScore) || 0,
     approved: entry.submissionCount ?? 0,
-    bmuId: entry.madrasah?.nomorMadrasah ?? '-',
+    bmuId: entry.madrasah?.nsm ?? '-',
     jenjang: entry.madrasah?.jenjang ?? '',
     status: entry.madrasah?.statusKepemilikan ?? '',
     kelompok: entry.madrasah?.kelompok ?? '',

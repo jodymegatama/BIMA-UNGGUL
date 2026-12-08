@@ -30,7 +30,6 @@ export default function ManajemenAkun() {
   const [toast, setToast] = useState(null);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
-  const [madrasahList, setMadrasahList] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [editRow, setEditRow] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -65,7 +64,7 @@ export default function ManajemenAkun() {
         jenjang: r.madrasah?.jenjang || r.jenjang || '-',
         statusKepemilikan: r.madrasah?.statusKepemilikan || r.statusKepemilikan || '-',
         status: mapStatus(r.status),
-        bmuId: r.madrasah?.nomorMadrasah || r.bmuId || null,
+        bmuId: r.madrasah?.nsm || r.bmuId || null,
         _raw: r,
       }));
       setRows(mapped);
@@ -77,26 +76,13 @@ export default function ManajemenAkun() {
 
   useEffect(() => { fetchRows({ dedupe: true }); /* eslint-disable-line react-hooks/set-state-in-effect -- async fn; setState di promise callback (docs: eslint-react) */ }, [fetchRows]);
 
-  // fetch list madrasah untuk dropdown AkunForm
-  // limit=500: tabel madrasah bisa lebih dari 1 halaman (default 20) — dropdown harus lengkap
-  // Read-only + sekali seumur mount → dedup aman (StrictMode double-effect).
-  useEffect(() => {
-    if (!token) return;
-    sharedFlight.run(getKey('/api/admin/madrasah?limit=500'), () => apiFetch('/api/admin/madrasah?limit=500', { auth: true }))
-      .then((res) => {
-        const list = Array.isArray(res) ? res : (res.data || []);
-        setMadrasahList(list);
-      })
-      .catch(() => { /* dropdown kosong — form tetap bisa submit tanpa madrasah */ });
-  }, [token]);
-
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
 
   const handleApprove = async (id) => {
     try {
       const res = await apiFetch(`/api/admin/akun/${id}/approve`, { method: 'POST', auth: true });
-      const bmu = res.madrasah?.nomorMadrasah || res.bmuId || 'BMU-XXXXXX';
+      const bmu = res.madrasah?.nsm || res.bmuId || 'NSM';
       showToast(`Akun disetujui — Madrasah ${bmu}`);
       fetchRows();
     } catch (e) { showToast(e.message || 'Gagal approve'); }
@@ -120,7 +106,7 @@ export default function ManajemenAkun() {
     try {
       const res = await apiFetch('/api/admin/akun', { method: 'POST', body: data, auth: true });
       const r = res.data || res;
-      showToast(`Akun ${r.email || data.email} dibuat`);
+      showToast(`Akun ${r.name || data.name} dibuat${r.email ? ` (${r.email})` : ''}`);
       setShowForm(false);
       setActiveTab('Semua');
       fetchRows();
@@ -236,7 +222,7 @@ export default function ManajemenAkun() {
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Nama / Email</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Madrasah</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Status</th>
-                <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">BMU</th>
+                <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">NSM</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-right">Aksi</th>
               </tr>
             </thead>
@@ -245,7 +231,7 @@ export default function ManajemenAkun() {
                 <tr key={r.id} className="hover:bg-zinc-50/70">
                   <td className="px-4 py-3">
                     <div className="text-[12px] font-bold text-charcoal">{r.nama}</div>
-                    <div className="text-[11px] font-mono font-medium text-pencil">{r.email}{r.nip ? <span className="text-faded"> - NIP {r.nip}</span> : null}</div>
+                    <div className="text-[11px] font-mono font-medium text-pencil">{r.email || '—'}{r.nip ? <span className="text-faded"> - NIP {r.nip}</span> : null}</div>
                     <div className="text-[12px] font-bold text-charcoal">{r.nama}</div>
                   </td>
                   <td className="px-4 py-3">
@@ -318,14 +304,13 @@ export default function ManajemenAkun() {
 
       <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 flex gap-2">
         <ShieldCheck size={16} weight="regular" color="#777777" className="shrink-0 mt-0.5" />
-        <p className="text-[11px] leading-5 font-medium text-pencil">Approve otomatis generate <b>BMU-XXXXXX</b> berurutan & permanen jika madrasah belum ada — sinkron US1.</p>
+        <p className="text-[11px] leading-5 font-medium text-pencil">Approve mengaktifkan akun operator yang sudah terhubung ke <b>NSM</b>. Password awal = NSM dan wajib diganti saat login pertama.</p>
       </div>
 
       {showForm && (
         <AkunForm
           onClose={() => setShowForm(false)}
           onSubmit={handleCreate}
-          madrasahList={madrasahList}
           submitLabel="Buat Akun"
         />
       )}
@@ -334,7 +319,6 @@ export default function ManajemenAkun() {
           onClose={() => setEditRow(null)}
           onSubmit={handleEditSubmit}
           initial={editRow}
-          madrasahList={madrasahList}
           submitLabel="Simpan Perubahan"
         />
       )}

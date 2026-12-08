@@ -32,6 +32,7 @@ const Tentang = lazy(() => import('./pages/public/Tentang'));
 // Zona Auth
 const Login = lazy(() => import('./pages/auth/Login'));
 const Daftar = lazy(() => import('./pages/auth/Daftar'));
+const GantiPassword = lazy(() => import('./pages/auth/GantiPassword'));
 
 // Zona Operator
 const OperatorDashboard = lazy(() => import('./pages/operator/Dashboard'));
@@ -67,6 +68,7 @@ function AppRoutes() {
       {/* Auth — TANPA PublicLayout (split standalone) */}
       <Route path="/login" element={<Login />} />
       <Route path="/daftar" element={<Daftar />} />
+      <Route path="/ganti-password" element={<Zone><GantiPassword /></Zone>} />
 
       {/* Zona Operator — layout terpisah, protected operator */}
       <Route path="/operator" element={<ProtectedRoute role="operator"><OperatorLayout /></ProtectedRoute>}>

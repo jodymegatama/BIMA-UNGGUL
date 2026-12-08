@@ -91,7 +91,7 @@ export default function LeaderboardChart({ data = [] }) {
         <LazyChart key={theme} options={options} series={series} type="bar" height={360} />
         <div className="mt-3 flex items-center gap-2 text-[11px] font-bold text-faded border-t-2 border-dashed border-zinc-100 pt-3">
           <Info size={14} weight="regular" color="#afafaf" />
-          Tie-breaker: skor → jumlah approved → waktu capai skor → BMU ID. Grafik hanya visual; urutan tabel adalah sumber kebenaran.
+          Tie-breaker: skor → jumlah approved → waktu capai skor → NSM ID. Grafik hanya visual; urutan tabel adalah sumber kebenaran.
         </div>
       </div>
     </div>

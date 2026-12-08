@@ -77,3 +77,6 @@ graph.json
 
 # Agent skill lokal (tidak untuk repo)
 .agents/
+
+# Data kredensial hasil distribusi (JANGAN di-commit)
+data-akun-*.csv

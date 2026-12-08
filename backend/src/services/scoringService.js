@@ -191,7 +191,7 @@ export async function calculateRanking(kelompok, periodeId) {
     const aTime = a.lastApprovedAt?.getTime() || 0;
     const bTime = b.lastApprovedAt?.getTime() || 0;
     if (aTime !== bTime) return aTime - bTime;
-    return a.madrasah.nomorMadrasah.localeCompare(b.madrasah.nomorMadrasah);
+    return a.madrasah.nsm.localeCompare(b.madrasah.nsm);
   });
 
   return results.map((item, index) => ({ ...item, ranking: index + 1 }));

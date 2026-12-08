@@ -87,10 +87,11 @@ enum StatusUser {
 
 model User {
   id                   Int                @id @default(autoincrement())
-  nip                  String?             @unique // nullable — hanya Admin yang ber-NIP; Operator login via email
+  nip                  String?             @unique // nullable — hanya Admin yang ber-NIP; Operator login via NSM
   password             String
   name                 String
-  email                String             @unique
+  email                String?            @unique // opsional — kontak saja, bukan identitas login
+  mustChangePassword   Boolean            @default(false) // true = wajib ganti password (password awal = NSM)
   telepon              String?            // No. Telepon/WhatsApp operator (dari form daftar)
   role                 String             @default("operator") // operator, admin
   status               StatusUser         @default(menunggu)
@@ -118,12 +119,13 @@ model User {
 
 model Madrasah {
   id                Int               @id @default(autoincrement())
-  nomorMadrasah     String            @unique // BMU-000001 permanen & unik — immutable
+  nsm               String            @unique // Nomor Statistik Madrasah 12 digit — identitas login operator, immutable
   namaMadrasah      String            // editable by operator (langsung)
   jenjang           Jenjang           // RA/MI/MTs/MA — immutable
   statusKepemilikan StatusKepemilikan // Negeri/Swasta — immutable
-  jumlahSiswa       Int               // editable by operator (langsung, >0)
+  jumlahSiswa       Int               @default(0) // editable by operator (langsung)
   alamat            String            @db.Text // editable by operator (langsung)
+  kecamatan         String?           // data master NSM (Kemenag), tidak wajib
   slug              String            @unique // tidak regenerate saat nama berubah
   kelompok          String            // RA/MI/MTs/MA — derived dari jenjang, immutable
   createdAt         DateTime          @default(now())

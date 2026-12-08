@@ -68,7 +68,7 @@ export default function MetodologiSection() {
                 <li className="flex gap-2"><span className="w-6 h-6 rounded-full bg-eager text-white flex items-center justify-center text-[11px] font-black shrink-0">1</span> Skor total tertinggi</li>
                 <li className="flex gap-2"><span className="w-6 h-6 rounded-full bg-zinc-100 border-2 border-zinc-200 flex items-center justify-center text-[11px] font-black shrink-0">2</span> Jumlah submission Approved terbanyak</li>
                 <li className="flex gap-2"><span className="w-6 h-6 rounded-full bg-zinc-100 border-2 border-zinc-200 flex items-center justify-center text-[11px] font-black shrink-0">3</span> Waktu pencapaian skor lebih awal</li>
-                <li className="flex gap-2"><span className="w-6 h-6 rounded-full bg-zinc-100 border-2 border-zinc-200 flex items-center justify-center text-[11px] font-black shrink-0">4</span> BMU ID terkecil (stabil)</li>
+                <li className="flex gap-2"><span className="w-6 h-6 rounded-full bg-zinc-100 border-2 border-zinc-200 flex items-center justify-center text-[11px] font-black shrink-0">4</span> NSM ID terkecil (stabil)</li>
               </ol>
               <p className="text-[11px] leading-5 font-medium text-faded mt-3">Menjamin ranking unik meski skor sama — ditampilkan di Leaderboard.</p>
             </div>

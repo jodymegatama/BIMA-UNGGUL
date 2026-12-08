@@ -26,9 +26,15 @@ export default function DaftarSuccessState({ data, onReset }) {
             </div>
             <div className="grid gap-1.5 text-[13px]">
               <div className="flex justify-between">
-                <span className="font-bold text-pencil">Email</span>
-                <span className="font-mono font-black text-charcoal">{data.email}</span>
+                <span className="font-bold text-pencil">NSM</span>
+                <span className="font-mono font-black text-charcoal">{data.nsm}</span>
               </div>
+              {data.email && (
+                <div className="flex justify-between">
+                  <span className="font-bold text-pencil">Email</span>
+                  <span className="font-mono font-black text-charcoal">{data.email}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span className="font-bold text-pencil">Nama</span>
                 <span className="font-black text-charcoal truncate ml-4">{data.namaLengkap}</span>
@@ -48,9 +54,9 @@ export default function DaftarSuccessState({ data, onReset }) {
           <div>
             <div className="text-[13px] font-black text-charcoal leading-tight">Apa selanjutnya?</div>
             <p className="text-[12px] leading-5 font-medium text-pencil mt-1">
-              Admin Seksi Pendma akan memverifikasi data madrasah Anda. Jika disetujui, sistem otomatis membuat kode{' '}
-              <span className="font-mono font-black text-charcoal">BMU-XXXXXX</span> permanen dan Anda dapat login dengan Email + password yang
-              didaftarkan. Estimasi 1–2 hari kerja — Anda akan dihubungi via WhatsApp di nomor yang terdaftar bila perlu klarifikasi.
+              Admin Seksi Pendma akan memverifikasi data madrasah Anda. Jika disetujui, Anda login memakai{' '}
+              <span className="font-mono font-black text-charcoal">NSM</span> dengan password awal = NSM tersebut,
+              lalu wajib mengganti password. Estimasi 1–2 hari kerja — Anda akan dihubungi via WhatsApp di nomor yang terdaftar bila perlu klarifikasi.
             </p>
           </div>
         </div>
@@ -58,7 +64,7 @@ export default function DaftarSuccessState({ data, onReset }) {
         <div className="rounded-[12px] bg-amber-50 border-2 border-amber-200 p-3 flex gap-2">
           <ShieldCheck size={16} weight="fill" color="#d97706" className="shrink-0 mt-0.5" />
           <p className="text-[11px] leading-5 font-bold text-amber-900">
-            Jangan membuat akun duplikat dengan email sama selama menunggu. Jika email sudah terdaftar, Anda akan lihat error “Email sudah terdaftar” saat mencoba daftar lagi.
+            Jangan membuat akun duplikat untuk NSM yang sama selama menunggu. Jika NSM sudah dipakai akun lain, Anda akan melihat error “NSM ini sudah dipakai akun operator lain”.
           </p>
         </div>
 

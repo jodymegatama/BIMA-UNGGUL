@@ -5,4 +5,5 @@ router.get('/leaderboard', publicController.leaderboard);
 router.get('/madrasah/:slug', publicController.madrasahDetail);
 router.get('/periode', publicController.listPeriodePublik);
 router.get('/stats', publicController.statsPublik);
+router.get('/master-madrasah', publicController.masterMadrasah);
 export default router;

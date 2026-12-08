@@ -7,7 +7,7 @@ import { prisma } from '../db/prisma.js';
 import { TX_OPTS } from '../config/transaction.js';
 import { HttpError } from '../utils/httpError.js';
 import { recordAuditLog } from './auditService.js';
-import { generateBMUNumber, generateSlug, deriveKelompok } from './authService.js';
+import { generateSlug, deriveKelompok, normalizeNsm } from './authService.js';
 import { KELOMPOKS_LIST, normalizeKelompok } from '../constants/periode.constants.js';
 
 const KEPEMILIKAN = ['Negeri', 'Swasta'];
@@ -49,7 +49,7 @@ export async function listMadrasah({ q, kelompok, status, page = '1', limit = '2
     const kw = String(q).trim();
     where.OR = [
       { namaMadrasah: { contains: kw } },
-      { nomorMadrasah: { contains: kw } },
+      { nsm: { contains: kw } },
       { alamat: { contains: kw } },
     ];
   }
@@ -58,12 +58,12 @@ export async function listMadrasah({ q, kelompok, status, page = '1', limit = '2
     prisma.madrasah.findMany({
       where,
       select: {
-        id: true, nomorMadrasah: true, namaMadrasah: true, jenjang: true,
-        statusKepemilikan: true, jumlahSiswa: true, alamat: true, slug: true,
+        id: true, nsm: true, namaMadrasah: true, jenjang: true,
+        statusKepemilikan: true, jumlahSiswa: true, alamat: true, kecamatan: true, slug: true,
         kelompok: true, deletedAt: true, createdAt: true,
         _count: { select: { submissions: true, users: true } },
       },
-      orderBy: { nomorMadrasah: 'asc' },
+      orderBy: { nsm: 'asc' },
       skip: (p - 1) * l,
       take: l,
     }),
@@ -73,29 +73,31 @@ export async function listMadrasah({ q, kelompok, status, page = '1', limit = '2
   return { data, total, page: p, limit: l };
 }
 
-export async function createMadrasah({ namaMadrasah, jenjang, statusKepemilikan, jumlahSiswa, alamat }, { userId, ip }) {
+export async function createMadrasah({ nsm, namaMadrasah, jenjang, statusKepemilikan, jumlahSiswa, alamat, kecamatan }, { userId, ip }) {
+  const normalizedNsm = normalizeNsm(nsm);
+  if (!/^\d{12}$/.test(normalizedNsm)) throw new HttpError(400, 'INVALID_NSM', 'NSM harus 12 digit angka');
   if (!namaMadrasah || !String(namaMadrasah).trim()) throw new HttpError(400, 'MISSING_NAME', 'Nama madrasah wajib');
   if (!KELOMPOKS_LIST.includes(jenjang)) throw new HttpError(400, 'INVALID_JENJANG', 'Jenjang harus RA/MI/MTs/MA');
   if (!KEPEMILIKAN.includes(statusKepemilikan)) throw new HttpError(400, 'INVALID_KEPEMILIKAN', 'Status kepemilikan harus Negeri/Swasta');
-  const siswa = parseInt(jumlahSiswa, 10);
-  if (!Number.isFinite(siswa) || siswa <= 0) throw new HttpError(400, 'INVALID_SISWA', 'Jumlah siswa harus angka > 0');
+  const siswa = jumlahSiswa === undefined || jumlahSiswa === '' ? 0 : parseInt(jumlahSiswa, 10);
+  if (!Number.isFinite(siswa) || siswa < 0) throw new HttpError(400, 'INVALID_SISWA', 'Jumlah siswa harus angka >= 0');
 
-  const nomor = await generateBMUNumber();
-  const slug = await uniqueSlug(generateSlug(namaMadrasah));
+  const slug = await uniqueSlug(`${generateSlug(namaMadrasah)}-${normalizedNsm}`);
   const kelompok = deriveKelompok(jenjang);
 
   try {
     const created = await prisma.madrasah.create({
       data: {
-        nomorMadrasah: nomor, namaMadrasah: namaMadrasah.trim(), jenjang,
-        statusKepemilikan, jumlahSiswa: siswa, alamat: alamat || '', slug, kelompok,
+        nsm: normalizedNsm, namaMadrasah: namaMadrasah.trim(), jenjang,
+        statusKepemilikan, jumlahSiswa: siswa, alamat: alamat || '',
+        kecamatan: kecamatan ? String(kecamatan).trim() : null, slug, kelompok,
       },
-      select: { id: true, nomorMadrasah: true, namaMadrasah: true, jenjang: true, statusKepemilikan: true, jumlahSiswa: true, slug: true, kelompok: true },
+      select: { id: true, nsm: true, namaMadrasah: true, jenjang: true, statusKepemilikan: true, jumlahSiswa: true, alamat: true, kecamatan: true, slug: true, kelompok: true },
     });
     await recordAuditLog({ userId, action: 'create_madrasah', entity: 'Madrasah', entityId: created.id, dataSesudah: created, ipAddress: ip });
     return created;
   } catch (err) {
-    if (err.code === 'P2002') throw new HttpError(409, 'DUPLICATE', 'Nomor madrasah atau slug bentrok — coba lagi');
+    if (err.code === 'P2002') throw new HttpError(409, 'DUPLICATE', 'NSM atau slug sudah dipakai');
     throw err;
   }
 }
@@ -106,10 +108,10 @@ export async function updateMadrasah(id, patch, { userId, ip }) {
   const existing = await prisma.madrasah.findUnique({ where: { id: mid } });
   if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Madrasah tidak ditemukan');
 
-  // Immutable: nomorMadrasah, jenjang, statusKepemilikan (sesuai schema comment)
+  // Immutable: nsm, jenjang, statusKepemilikan (sesuai schema comment)
   if (patch.jenjang !== undefined && patch.jenjang !== existing.jenjang) throw new HttpError(400, 'IMMUTABLE_JENJANG', 'Jenjang tidak dapat diubah');
   if (patch.statusKepemilikan !== undefined && patch.statusKepemilikan !== existing.statusKepemilikan) throw new HttpError(400, 'IMMUTABLE_KEPEMILIKAN', 'Status kepemilikan tidak dapat diubah');
-  if (patch.nomorMadrasah !== undefined && patch.nomorMadrasah !== existing.nomorMadrasah) throw new HttpError(400, 'IMMUTABLE_BMU', 'Nomor madrasah tidak dapat diubah');
+  if (patch.nsm !== undefined && normalizeNsm(patch.nsm) !== existing.nsm) throw new HttpError(400, 'IMMUTABLE_NSM', 'NSM tidak dapat diubah');
 
   const data = {};
   if (patch.namaMadrasah !== undefined) {
@@ -119,15 +121,16 @@ export async function updateMadrasah(id, patch, { userId, ip }) {
   }
   if (patch.jumlahSiswa !== undefined) {
     const siswa = parseInt(patch.jumlahSiswa, 10);
-    if (!Number.isFinite(siswa) || siswa <= 0) throw new HttpError(400, 'INVALID_SISWA', 'Jumlah siswa harus angka > 0');
+    if (!Number.isFinite(siswa) || siswa < 0) throw new HttpError(400, 'INVALID_SISWA', 'Jumlah siswa harus angka >= 0');
     data.jumlahSiswa = siswa;
   }
   if (patch.alamat !== undefined) data.alamat = String(patch.alamat);
+  if (patch.kecamatan !== undefined) data.kecamatan = patch.kecamatan ? String(patch.kecamatan) : null;
 
   const before = { namaMadrasah: existing.namaMadrasah, jumlahSiswa: existing.jumlahSiswa };
   const updated = await prisma.madrasah.update({
     where: { id: mid }, data,
-    select: { id: true, nomorMadrasah: true, namaMadrasah: true, jenjang: true, statusKepemilikan: true, jumlahSiswa: true, alamat: true, slug: true, kelompok: true },
+    select: { id: true, nsm: true, namaMadrasah: true, jenjang: true, statusKepemilikan: true, jumlahSiswa: true, alamat: true, kecamatan: true, slug: true, kelompok: true },
   });
   await recordAuditLog({ userId, action: 'update_madrasah', entity: 'Madrasah', entityId: mid, dataSebelum: before, dataSesudah: { namaMadrasah: updated.namaMadrasah, jumlahSiswa: updated.jumlahSiswa }, ipAddress: ip });
   return updated;
@@ -142,7 +145,7 @@ export async function softDeleteMadrasah(id, { userId, ip, alasan }) {
 
   const updated = await prisma.madrasah.update({
     where: { id: mid }, data: { deletedAt: new Date() },
-    select: { id: true, nomorMadrasah: true, namaMadrasah: true, deletedAt: true },
+    select: { id: true, nsm: true, namaMadrasah: true, deletedAt: true },
   });
   await recordAuditLog({ userId, action: 'soft_delete_madrasah', entity: 'Madrasah', entityId: mid, dataSebelum: { deletedAt: null }, dataSesudah: { deletedAt: updated.deletedAt }, alasan: alasan || null, ipAddress: ip });
   return updated;
@@ -157,7 +160,7 @@ export async function activateMadrasah(id, { userId, ip }) {
 
   const updated = await prisma.madrasah.update({
     where: { id: mid }, data: { deletedAt: null },
-    select: { id: true, nomorMadrasah: true, namaMadrasah: true, deletedAt: true },
+    select: { id: true, nsm: true, namaMadrasah: true, deletedAt: true },
   });
   await recordAuditLog({ userId, action: 'activate_madrasah', entity: 'Madrasah', entityId: mid, dataSebelum: { deletedAt: existing.deletedAt }, dataSesudah: { deletedAt: null }, ipAddress: ip });
   return updated;
@@ -177,10 +180,10 @@ export async function hardDeleteMadrasah(id, { userId, ip }) {
     await tx.user.updateMany({ where: { madrasahId: mid }, data: { madrasahId: null } });
 
     await recordAuditLog({ userId, action: 'delete_madrasah', entity: 'Madrasah', entityId: mid,
-      dataSebelum: { nomorMadrasah: existing.nomorMadrasah, namaMadrasah: existing.namaMadrasah },
+      dataSebelum: { nsm: existing.nsm, namaMadrasah: existing.namaMadrasah },
       dataSesudah: null, ipAddress: ip }, tx);
 
-    const deleted = await tx.madrasah.delete({ where: { id: mid }, select: { id: true, nomorMadrasah: true } });
+    const deleted = await tx.madrasah.delete({ where: { id: mid }, select: { id: true, nsm: true } });
 
     return { ...deleted, deletedCounts: { submissions: sub } };
   }, TX_OPTS);

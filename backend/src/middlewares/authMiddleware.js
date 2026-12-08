@@ -36,7 +36,21 @@ export const authMiddleware = (req, res, next) => {
       userId: decoded.userId,
       role: decoded.role,
       madrasahId: decoded.madrasahId || null,
+      mustChangePassword: Boolean(decoded.mustChangePassword),
     };
+
+    // Password awal (NSM) wajib diganti sebelum memakai endpoint lain.
+    // Hanya change-password dan logout yang tetap diizinkan.
+    if (req.user.mustChangePassword) {
+      const url = String(req.originalUrl || req.url || '');
+      const allowed = url.includes('/auth/change-password') || url.includes('/auth/logout');
+      if (!allowed) {
+        return res.status(403).json({
+          error: 'Anda wajib mengganti password terlebih dahulu',
+          code: 'PASSWORD_CHANGE_REQUIRED',
+        });
+      }
+    }
 
     next();
   } catch (err) {

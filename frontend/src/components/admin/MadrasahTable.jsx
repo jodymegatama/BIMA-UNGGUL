@@ -39,7 +39,7 @@ export default function MadrasahTable() {
       const data = Array.isArray(res) ? res : (res.data || []);
       const mapped = data.map((r) => ({
         id: r.id,
-        nomorMadrasah: r.nomorMadrasah,
+        nsm: r.nsm,
         namaMadrasah: r.namaMadrasah,
         jenjang: r.jenjang,
         statusKepemilikan: r.statusKepemilikan,
@@ -68,7 +68,7 @@ export default function MadrasahTable() {
     try {
       const res = await apiFetch('/api/admin/madrasah', { method: 'POST', body: data, auth: true });
       const r = res.data || res;
-      showToast(`${r.namaMadrasah} dibuat — ${r.nomorMadrasah}`);
+      showToast(`${r.namaMadrasah} dibuat — ${r.nsm}`);
       setShowForm(false);
       setStatus('aktif');
       fetchRows();
@@ -147,7 +147,7 @@ export default function MadrasahTable() {
             aria-label="Cari madrasah"
             value={q}
             onChange={(e) => { setQ(e.target.value); setPage(1); }}
-            placeholder="Cari nama / BMU / alamat..."
+            placeholder="Cari nama / NSM / alamat..."
             className="w-full h-9 pl-9 pr-3 rounded-full border-2 border-zinc-200 bg-white text-[13px] font-medium text-charcoal placeholder:text-faded focus:outline-none focus:border-ink"
           />
         </div>
@@ -169,7 +169,7 @@ export default function MadrasahTable() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-zinc-50 border-b-2 border-zinc-100">
-                  <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">BMU</th>
+                  <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">NSM</th>
                   <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Nama Madrasah</th>
                   <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Kelompok</th>
                   <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-right">Siswa</th>
@@ -182,7 +182,7 @@ export default function MadrasahTable() {
                 {rows.map((r) => (
                   <tr key={r.id} className={`hover:bg-zinc-50/70 ${r.deletedAt ? 'opacity-60 bg-zinc-50/50' : ''}`}>
                     <td className="px-4 py-3 whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-mono font-black text-charcoal"><Hash size={11} weight="bold" /> {r.nomorMadrasah}</span>
+                      <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-mono font-black text-charcoal"><Hash size={11} weight="bold" /> {r.nsm}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="text-[12px] font-black text-charcoal">{r.namaMadrasah}</div>
@@ -281,7 +281,7 @@ export default function MadrasahTable() {
           <div className="relative w-full max-w-[480px] rounded-[16px] border-2 border-zinc-200 bg-white p-6 shadow-float">
             <h3 className="font-display font-black text-[16px] text-charcoal">Hapus {confirmHard.namaMadrasah}?</h3>
             <p className="text-[13px] font-medium text-pencil mt-2">
-              Madrasah <span className="font-mono font-black text-charcoal">{confirmHard.nomorMadrasah}</span> dan <b className="text-red-600">SEMUA data terkait</b> akan dihapus permanen: <b>{confirmHard.counts?.submissions ?? 0} submission</b>, skor, dan riwayat.
+              Madrasah <span className="font-mono font-black text-charcoal">{confirmHard.nsm}</span> dan <b className="text-red-600">SEMUA data terkait</b> akan dihapus permanen: <b>{confirmHard.counts?.submissions ?? 0} submission</b>, skor, dan riwayat.
             </p>
             <div className="mt-3 rounded-[12px] bg-red-50 border-2 border-red-200 p-3 flex gap-2">
               <WarningCircle size={16} weight="fill" color="#dc2626" className="shrink-0 mt-0.5" />

@@ -143,7 +143,7 @@ export async function buildPdfBuffer({ periodeId, kelompok, jenjang }) {
       let x = 40;
       const row = [
         String(r.ranking),
-        r.madrasah?.nomorMadrasah || '-',
+        r.madrasah?.nsm || '-',
         r.madrasah?.namaMadrasah || '-',
         kelompokLabel(r.madrasah?.kelompok || g.kelompok) || '-',
         Number(r.totalScore).toFixed(2),
@@ -188,7 +188,7 @@ function addExcelRankingRows(ws, group) {
   group.rankings.forEach((r) => {
     ws.addRow({
       ranking: r.ranking,
-      bmu: r.madrasah?.nomorMadrasah || '-',
+      bmu: r.madrasah?.nsm || '-',
       nama: r.madrasah?.namaMadrasah || '-',
       kelompok: kelompokLabel(r.madrasah?.kelompok || group.kelompok) || '-',
       skor: Number(r.totalScore.toFixed(2)),

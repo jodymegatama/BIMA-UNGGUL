@@ -38,9 +38,9 @@ export function AuthProvider({ children }) {
   const login = useCallback(async (creds, password) => {
     setLoading(true);
     try {
-      // creds: { email } untuk Operator ATAU { nip } untuk Admin
+      // creds: { nsm } untuk Operator ATAU { nip } untuk Admin
       const ident = typeof creds === 'string' ? { nip: creds.trim() } : {
-        ...(creds?.email ? { email: String(creds.email).trim() } : {}),
+        ...(creds?.nsm ? { nsm: String(creds.nsm).trim() } : {}),
         ...(creds?.nip ? { nip: String(creds.nip).trim() } : {}),
       };
       const res = await fetch(`${API_BASE}/api/auth/login`, {
@@ -53,11 +53,10 @@ export function AuthProvider({ children }) {
       if (!res.ok) {
         const code = data.code || '';
         const msg = data.error || data.message || 'Login gagal';
-        // precise mapping for not-approved
         if (res.status === 403 || code === 'ACCOUNT_NOT_APPROVED' || /menunggu/i.test(msg)) {
           throw Object.assign(new Error('Akun Anda masih “Menunggu Persetujuan” Admin. Hubungi Seksi Pendma.'), { code: 'ACCOUNT_NOT_APPROVED', status: 403 });
         }
-        if (res.status === 401) throw Object.assign(new Error(msg || 'Email/NIP atau password salah.'), { code: data.code || 'INVALID_CREDENTIALS', status: 401 });
+        if (res.status === 401) throw Object.assign(new Error(msg || 'NSM/NIP atau password salah.'), { code: data.code || 'INVALID_CREDENTIALS', status: 401 });
         throw Object.assign(new Error(msg), { code, status: res.status });
       }
       const nextToken = data.accessToken;
@@ -71,11 +70,17 @@ export function AuthProvider({ children }) {
     }
   }, [persist]);
 
-  const register = useCallback(async ({ name, email, password, telepon, madrasahData }) => {
+  const register = useCallback(async ({ name, nsm, email, password, telepon }) => {
     const res = await fetch(`${API_BASE}/api/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, email: String(email || '').trim().toLowerCase(), password, telepon, madrasahData }),
+      body: JSON.stringify({
+        name,
+        nsm: String(nsm || '').trim(),
+        email: email ? String(email).trim().toLowerCase() : undefined,
+        password: password || undefined,
+        telepon,
+      }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
@@ -83,6 +88,23 @@ export function AuthProvider({ children }) {
     }
     return data; // { status: "menunggu_persetujuan" }
   }, []);
+
+  const changePassword = useCallback(async (currentPassword, newPassword) => {
+    const res = await fetch(`${API_BASE}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      credentials: 'include',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw Object.assign(new Error(data.error || data.message || 'Gagal mengganti password'), { code: data.code, status: res.status });
+    }
+    setToken(data.accessToken);
+    setUser(data.user);
+    persist(data.accessToken, data.user);
+    return data.user;
+  }, [token, persist]);
 
   const logout = useCallback(async () => {
     try {
@@ -97,18 +119,9 @@ export function AuthProvider({ children }) {
       setToken(null);
       setUser(null);
       persist(null, null);
-      localStorage.removeItem('bima_operator_madrasah'); // keep? but clear session
+      localStorage.removeItem('bima_operator_madrasah');
     }
   }, [token, persist]);
-
-  // optional: validate token on mount by calling a protected endpoint light
-  useEffect(() => {
-    // if token exists but user missing, try to clear
-    if (token && !user) {
-      // could call /api/auth/refresh or /api/operator/madrasah to verify
-      // for now keep token, user will be re-fetched on demand
-    }
-  }, [token, user]);
 
   // Sesi berakhir (refresh gagal dari lib/api) → bersihkan state agar ProtectedRoute mengarahkan ke /login
   useEffect(() => {
@@ -118,8 +131,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(() => ({
-    token, user, role, isAuthenticated, loading, login, register, logout, setToken, setUser,
-  }), [token, user, role, isAuthenticated, loading, login, register, logout]);
+    token, user, role, isAuthenticated, loading, login, register, logout, changePassword, setToken, setUser,
+  }), [token, user, role, isAuthenticated, loading, login, register, logout, changePassword]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

@@ -11,7 +11,7 @@ export async function fetchOwnMadrasah() {
   return {
     id: m.id,
     nama: m.namaMadrasah || '-',
-    bmuId: m.nomorMadrasah || '-',
+    bmuId: m.nsm || '-',
     jenjang: m.jenjang || '-',
     status: m.statusKepemilikan || '-',
     kelompok: m.kelompok || '-',

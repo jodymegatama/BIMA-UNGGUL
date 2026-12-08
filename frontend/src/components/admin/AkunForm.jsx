@@ -1,24 +1,72 @@
-import { useState } from 'react';
-import { X, Buildings, ShieldCheck } from 'phosphor-react';
+import { useEffect, useRef, useState } from 'react';
+import { X, Buildings, ShieldCheck, Hash, MagnifyingGlass, SpinnerGap } from 'phosphor-react';
+import { apiFetch } from '../../lib/api';
 
 // kelas input shared (error-state ternary — satu sumber styling)
 const inputCls = (hasErr) => `mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 bg-white text-[13px] font-bold text-charcoal placeholder:text-faded focus:outline-none focus:ring-2 ${hasErr ? 'border-red-300 focus:border-red-400 focus:ring-red-200' : 'border-zinc-200 focus:border-ink focus:ring-zinc-200'}`;
 
 /**
  * AkunForm — modal create/edit akun operator/admin.
- * Mode create: password wajib. NIP hanya utk role admin (wajib). Operator = email.
- * Props: { onClose, onSubmit, initial = null, madrasahList = [], submitLabel }
+ * Admin: NIP wajib. Operator: wajib terhubung ke madrasah (NSM), password awal = NSM.
+ * Madrasah dipilih lewat pencarian NSM/nama (server-side) — bukan dropdown terbatas.
+ * Props: { onClose, onSubmit, initial = null, submitLabel }
  */
-export default function AkunForm({ onClose, onSubmit, initial = null, madrasahList = [], submitLabel = 'Buat Akun' }) {
+export default function AkunForm({ onClose, onSubmit, initial = null, submitLabel = 'Buat Akun' }) {
   const isEdit = Boolean(initial);
+  const initialMadrasah = initial?._raw?.madrasah || null;
   const [nip, setNip] = useState(initial?.nip ?? '');
   const [name, setName] = useState(initial?.nama ?? '');
   const [email, setEmail] = useState(initial?._raw?.email ?? '');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState(initial?._raw?.role ?? 'operator');
   const [madrasahId, setMadrasahId] = useState(initial?.madrasahId ? String(initial.madrasahId) : '');
+  const [picked, setPicked] = useState(
+    initialMadrasah
+      ? { id: initialMadrasah.id, nsm: initialMadrasah.nsm, namaMadrasah: initialMadrasah.namaMadrasah }
+      : null,
+  );
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const debounceRef = useRef(null);
   const [status, setStatus] = useState(initial?.status === 'Menunggu' ? 'menunggu' : initial?.status === 'Nonaktif' ? 'nonaktif' : 'aktif');
   const [err, setErr] = useState({});
+
+  // Cari madrasah by NSM / nama / alamat (server-side, bukan daftar terbatas)
+  useEffect(() => {
+    const q = query.trim();
+    if (picked || q.length < 2) {
+      setResults([]);
+      return;
+    }
+    clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await apiFetch(`/api/admin/madrasah?q=${encodeURIComponent(q)}&limit=20`, { auth: true });
+        const list = Array.isArray(res) ? res : (res.data || []);
+        setResults(list);
+      } catch {
+        setResults([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(debounceRef.current);
+  }, [query, picked]);
+
+  const pick = (m) => {
+    setPicked({ id: m.id, nsm: m.nsm, namaMadrasah: m.namaMadrasah });
+    setMadrasahId(String(m.id));
+    setQuery('');
+    setResults([]);
+    setErr((e) => ({ ...e, madrasahId: undefined }));
+  };
+
+  const clearPick = () => {
+    setPicked(null);
+    setMadrasahId('');
+  };
 
   const handle = () => {
     const e = {};
@@ -27,14 +75,15 @@ export default function AkunForm({ onClose, onSubmit, initial = null, madrasahLi
       else if (!/^[0-9]{8,18}$/.test(nip.trim())) e.nip = 'NIP harus 8-18 digit angka';
     }
     if (!name.trim()) e.name = 'Nama wajib';
-    if (!email.trim()) e.email = 'Email wajib';
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = 'Format email tidak valid';
-    if (!isEdit && !password) e.password = 'Password wajib (min 8 karakter)';
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = 'Format email tidak valid';
+    if (role === 'operator' && !madrasahId) e.madrasahId = 'Operator wajib memilih madrasah (NSM)';
+    if (role === 'admin' && !isEdit && !password) e.password = 'Password wajib (min 8 karakter)';
     else if (password && password.length < 8) e.password = 'Password minimal 8 karakter';
     setErr(e);
     if (Object.keys(e).length) return;
 
-    const payload = { name: name.trim(), email: email.trim().toLowerCase(), role, status };
+    const payload = { name: name.trim(), role, status };
+    if (email.trim()) payload.email = email.trim().toLowerCase();
     if (role === 'admin') payload.nip = nip.trim();
     if (password) payload.password = password;
     if (madrasahId) payload.madrasahId = String(madrasahId);
@@ -50,7 +99,7 @@ export default function AkunForm({ onClose, onSubmit, initial = null, madrasahLi
           <button onClick={onClose} className="w-8 h-8 rounded-full bg-white border-2 border-zinc-200 flex items-center justify-center hover:bg-zinc-50 hover:border-zinc-300 active:translate-y-[1px] transition"><X size={14} weight="bold" /></button>
         </div>
 
-        <div className="p-5 space-y-4">
+        <div className="p-5 space-y-4 max-h-[75vh] overflow-y-auto">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 {role === 'admin' && (
             <div>
@@ -80,7 +129,7 @@ export default function AkunForm({ onClose, onSubmit, initial = null, madrasahLi
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="akun-email" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Email <span className="text-red-600">*</span></label>
+              <label htmlFor="akun-email" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Email <span className="text-faded">(opsional)</span></label>
               <input
                 id="akun-email" name="email" type="email" autoComplete="off"
                 value={email}
@@ -91,12 +140,12 @@ export default function AkunForm({ onClose, onSubmit, initial = null, madrasahLi
               {err.email && <div className="text-[11px] font-bold text-red-600 mt-1">{err.email}</div>}
             </div>
             <div>
-              <label htmlFor="akun-password" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Password {isEdit ? '(opsional)' : <span className="text-red-600">*</span>}</label>
+              <label htmlFor="akun-password" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Password {isEdit ? '(opsional)' : role === 'admin' ? <span className="text-red-600">*</span> : <span className="text-faded">(opsional)</span>}</label>
               <input
                 id="akun-password" name="password" type="password" autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={isEdit ? 'Kosongkan jika tidak diubah' : 'Minimal 8 karakter'}
+                placeholder={isEdit ? 'Kosongkan jika tidak diubah' : role === 'operator' ? 'Kosongkan = password awal NSM' : 'Minimal 8 karakter'}
                 className={inputCls(Boolean(err.password))}
               />
               {err.password && <div className="text-[11px] font-bold text-red-600 mt-1">{err.password}</div>}
@@ -116,22 +165,6 @@ export default function AkunForm({ onClose, onSubmit, initial = null, madrasahLi
               </select>
             </div>
             <div>
-              <label htmlFor="akun-madrasah" className="block text-[11px] font-black tracking-wide text-charcoal uppercase flex items-center gap-1"><Buildings size={12} /> Madrasah (opsional)</label>
-              <select
-                id="akun-madrasah" name="madrasahId" value={madrasahId}
-                onChange={(e) => setMadrasahId(e.target.value)}
-                className="mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 focus:border-ink focus:ring-zinc-200"
-              >
-                <option value="">— Tanpa madrasah —</option>
-                {madrasahList.map((m) => (
-                  <option key={m.id} value={m.id}>{m.nomorMadrasah} • {m.namaMadrasah}</option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          {isEdit && (
-            <div>
               <label htmlFor="akun-status" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Status</label>
               <select
                 id="akun-status" name="status" value={status}
@@ -143,14 +176,69 @@ export default function AkunForm({ onClose, onSubmit, initial = null, madrasahLi
                 {isEdit && <option value="menunggu">Menunggu</option>}
               </select>
             </div>
-          )}
+          </div>
+
+          {/* Madrasah / NSM — pencarian server-side */}
+          <div>
+            <label htmlFor="akun-madrasah" className="block text-[11px] font-black tracking-wide text-charcoal uppercase flex items-center gap-1">
+              <Buildings size={12} /> Madrasah / NSM {role === 'operator' && <span className="text-red-600">*</span>}
+            </label>
+            {picked ? (
+              <div className="mt-1.5 rounded-[12px] border-2 border-ink/20 bg-zinc-50 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-[12px] font-mono font-black text-charcoal">{picked.nsm}</div>
+                    <div className="text-[13px] font-black text-charcoal truncate">{picked.namaMadrasah}</div>
+                  </div>
+                  <button type="button" onClick={clearPick} aria-label="Ganti madrasah" className="w-7 h-7 rounded-full bg-white border-2 border-zinc-200 flex items-center justify-center text-pencil hover:border-charcoal">
+                    <X size={12} weight="bold" />
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="relative">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-pencil">
+                  <MagnifyingGlass size={14} weight="regular" color="#777777" />
+                </span>
+                <input
+                  id="akun-madrasah" name="madrasahSearch" type="search" autoComplete="off"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Ketik NSM 12 digit atau nama madrasah..."
+                  className={`${inputCls(Boolean(err.madrasahId))} pl-9`}
+                />
+                {searching && <SpinnerGap size={14} weight="bold" className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-faded" />}
+                {results.length > 0 && (
+                  <div className="absolute z-20 left-0 right-0 mt-1 rounded-[12px] border-2 border-zinc-200 bg-white shadow-float max-h-60 overflow-auto">
+                    {results.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => pick(m)}
+                        className="w-full text-left px-3 py-2 hover:bg-zinc-50 border-b border-zinc-100 last:border-b-0"
+                      >
+                        <div className="text-[11px] font-mono font-black text-charcoal flex items-center gap-1"><Hash size={10} weight="bold" /> {m.nsm}</div>
+                        <div className="text-[12px] font-bold text-charcoal truncate">{m.namaMadrasah}</div>
+                        <div className="text-[11px] font-medium text-pencil">{m.jenjang} • {m.statusKepemilikan}{m.kecamatan ? ` • ${m.kecamatan}` : ''}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {!searching && query.trim().length >= 2 && results.length === 0 && (
+                  <div className="text-[11px] font-bold text-faded mt-1">Tidak ada madrasah yang cocok.</div>
+                )}
+              </div>
+            )}
+            <div className="text-[11px] font-medium text-faded mt-1">Pencarian mencakup seluruh 1.014 NSM (bukan lagi dropdown terbatas).</div>
+            {err.madrasahId && <div className="text-[11px] font-bold text-red-600 mt-1">{err.madrasahId}</div>}
+          </div>
 
           <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 flex gap-2">
             <ShieldCheck size={16} weight="regular" color="#777777" className="shrink-0 mt-0.5" />
             <p className="text-[11px] leading-5 font-medium text-pencil">
               {isEdit
-                ? 'NIP utk admin wajib unik. Email wajib unik. Password kosong = tetap. Operator login via email.'
-                : 'Akun baru berstatus <b>Aktif</b> langsung (admin membuat). Nonaktif hanya via data akun.'}
+                ? 'NIP admin & email wajib unik. Password kosong = tetap. Operator login memakai NSM madrasahnya.'
+                : 'Akun operator wajib terhubung ke NSM madrasah. Password awal = NSM dan wajib diganti saat login pertama. Akun langsung berstatus <b>Aktif</b>.'}
             </p>
           </div>
 

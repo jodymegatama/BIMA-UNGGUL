@@ -21,35 +21,54 @@ export async function listAkun({ status, q, page='1', limit='20' }) {
   if (statusFilter) where.status = statusFilter;
   if (q && String(q).trim()) {
     const kw = String(q).trim();
-    where.OR = [{ nip:{contains:kw}},{ name:{contains:kw}},{ email:{contains:kw}}];
+    where.OR = [{ nip:{contains:kw}},{ name:{contains:kw}},{ email:{contains:kw}},{ madrasah:{ nsm:{contains:kw} } }];
   }
   const [data,total]=await Promise.all([
-    prisma.user.findMany({ where, select:{ id:true,nip:true,name:true,email:true,role:true,status:true,madrasahId:true,createdAt:true, madrasah:{select:{id:true,nomorMadrasah:true,namaMadrasah:true}}}, orderBy:{createdAt:'desc'}, skip:(p-1)*l, take:l }),
+    prisma.user.findMany({ where, select:{ id:true,nip:true,name:true,email:true,role:true,status:true,madrasahId:true,createdAt:true, mustChangePassword:true, madrasah:{select:{id:true,nsm:true,namaMadrasah:true}}}, orderBy:{createdAt:'desc'}, skip:(p-1)*l, take:l }),
     prisma.user.count({where}),
   ]);
   return { data, total, page:p, limit:l };
 }
 
 export async function createAkun({ nip,name,email,password,role='operator', madrasahId }, { userId, ip }) {
-  // Operator: login via email (nip tidak dipakai). Admin: nip wajib (login via nip).
+  // Operator: login via NSM madrasah (nip tidak dipakai). Admin: nip wajib (login via nip).
   const isOperator = role === 'operator';
-  if (!name||!email||!password) throw new HttpError(400,'MISSING_FIELDS','name,email,password wajib');
+  if (!name) throw new HttpError(400,'MISSING_FIELDS','name wajib');
   if (!isOperator && !nip) throw new HttpError(400,'MISSING_FIELDS','nip wajib untuk role admin');
-  // Validasi TIPE: angka & objek itu truthy jadi lolos cek `!name`, lalu diteruskan
-  // mentah ke prisma.user.create() yang menolak kolom VARCHAR dengan angka ->
-  // PrismaClientValidationError -> 500. Cek panjang password memakai String()
-  // sehingga tidak menangkap kasus ini.
-  if (typeof name!=='string'||typeof email!=='string'||typeof password!=='string'||typeof role!=='string'
-      ||(nip!==undefined&&typeof nip!=='string')) {
-    throw new HttpError(400,'INVALID_FIELD_TYPE','name, email, password, dan role harus berupa teks');
+  if (typeof name!=='string'||(email!==undefined&&email!==null&&typeof email!=='string')||typeof role!=='string'
+      ||(nip!==undefined&&typeof nip!=='string')||(password!==undefined&&typeof password!=='string')) {
+    throw new HttpError(400,'INVALID_FIELD_TYPE','name, email, role, dan password harus berupa teks');
   }
-  if (String(password).length < 8) throw new HttpError(400,'WEAK_PASSWORD','Password minimal 8 karakter');
-  const emailNorm = String(email).trim().toLowerCase();
+
+  const emailNorm = email ? String(email).trim().toLowerCase() : null;
+  if (emailNorm && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm)) throw new HttpError(400,'INVALID_EMAIL','Format email tidak valid');
+
+  let madrasah = null;
+  if (isOperator) {
+    const mid = parseInt(madrasahId, 10);
+    if (!Number.isFinite(mid)) throw new HttpError(400,'MISSING_NSM','Operator wajib ditautkan ke madrasah (NSM)');
+    madrasah = await prisma.madrasah.findUnique({ where:{ id: mid }, select:{ id:true, nsm:true } });
+    if (!madrasah) throw new HttpError(404,'MADRASAH_NOT_FOUND','Madrasah tidak ditemukan');
+    const claimed = await prisma.user.findFirst({ where:{ madrasahId: mid }, select:{ id:true } });
+    if (claimed) throw new HttpError(409,'NSM_TAKEN','NSM ini sudah dipakai akun operator lain');
+  }
+
   const dupWhere = isOperator ? { email: emailNorm } : { OR:[{nip},{email: emailNorm}] };
-  const exists = await prisma.user.findFirst({ where: dupWhere });
-  if (exists) throw new HttpError(409,'DUPLICATE', isOperator ? 'Email sudah terdaftar' : 'NIP atau email sudah terdaftar');
-  const hash = await bcrypt.hash(String(password), 10);
-  const created = await prisma.user.create({ data:{ nip: isOperator ? null : nip, name, email: emailNorm, password:hash, role, status:'aktif', madrasahId: madrasahId ? parseInt(madrasahId,10): null } , select:{id:true,nip:true,name:true,email:true,role:true,status:true,madrasahId:true,createdAt:true}});
+  if (emailNorm) {
+    const exists = await prisma.user.findFirst({ where: dupWhere });
+    if (exists) throw new HttpError(409,'DUPLICATE', isOperator ? 'Email sudah terdaftar' : 'NIP atau email sudah terdaftar');
+  } else if (!isOperator) {
+    const exists = await prisma.user.findFirst({ where:{ nip } });
+    if (exists) throw new HttpError(409,'DUPLICATE','NIP sudah terdaftar');
+  }
+
+  // Operator: password awal = NSM dan wajib diganti saat login pertama.
+  const initialPassword = isOperator ? (password && password.trim() ? password : madrasah.nsm) : password;
+  if (!initialPassword) throw new HttpError(400,'MISSING_FIELDS','password wajib untuk role admin');
+  if (String(initialPassword).length < 8) throw new HttpError(400,'WEAK_PASSWORD','Password minimal 8 karakter');
+
+  const hash = await bcrypt.hash(String(initialPassword), 10);
+  const created = await prisma.user.create({ data:{ nip: isOperator ? null : nip, name, email: emailNorm, password:hash, role, status:'aktif', madrasahId: isOperator ? madrasah.id : (madrasahId ? parseInt(madrasahId,10): null), mustChangePassword: isOperator } , select:{id:true,nip:true,name:true,email:true,role:true,status:true,madrasahId:true,createdAt:true,mustChangePassword:true}});
   await recordAuditLog({ userId, action:'create_account', entity:'User', entityId:created.id, dataSesudah:created, ipAddress:ip});
   return created;
 }
@@ -70,8 +89,8 @@ export async function updateAkun(id, patch, { userId, ip }) {
   }
   if (patch.name!==undefined) data.name = String(patch.name);
   if (patch.email!==undefined) {
-    const emailVal = String(patch.email).trim().toLowerCase();
-    if (emailVal !== existing.email) {
+    const emailVal = patch.email ? String(patch.email).trim().toLowerCase() : null;
+    if (emailVal && emailVal !== existing.email) {
       const dupEmail = await prisma.user.findFirst({ where:{ email: emailVal, NOT:{ id: uid } } });
       if (dupEmail) throw new HttpError(409,'DUPLICATE_EMAIL','Email sudah terdaftar di akun lain');
     }

@@ -67,7 +67,7 @@ export default function AuditLog() {
     <div className="space-y-5">
       <div>
         <h1 className="font-display font-black tracking-[-0.02em] text-[20px] lg:text-[24px] leading-none text-charcoal">Audit Log</h1>
-        <p className="text-[12px] font-medium text-pencil mt-1">READ-ONLY — semua aksi tercatat: approve/reject/revoke, permintaan hapus, reopen periode, bobot, akun BMU.</p>
+        <p className="text-[12px] font-medium text-pencil mt-1">READ-ONLY — semua aksi tercatat: approve/reject/revoke, permintaan hapus, reopen periode, bobot, akun NSM.</p>
       </div>
 
       <AuditLogFilterBar filters={filters} onChange={handleFilterChange} users={users} />

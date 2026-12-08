@@ -38,4 +38,11 @@ router.post('/refresh', authController.refresh);
  */
 router.post('/logout', authMiddleware, authController.logout);
 
+/**
+ * POST /api/auth/change-password
+ * Ganti password (termasuk kewajiban ganti password awal = NSM)
+ * Protected: requires access token
+ */
+router.post('/change-password', authMiddleware, authController.changePassword);
+
 export default router;

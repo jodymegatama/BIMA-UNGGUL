@@ -20,7 +20,7 @@ export const getMadrasah = async (req, res) => {
     const madrasah = await prisma.madrasah.findUnique({
       where: { id: user.madrasahId },
       select: {
-        id: true, namaMadrasah: true, nomorMadrasah: true, jenjang: true,
+        id: true, namaMadrasah: true, nsm: true, jenjang: true,
         statusKepemilikan: true, kelompok: true, jumlahSiswa: true,
         alamat: true, slug: true, createdAt: true, updatedAt: true,
       },
@@ -40,7 +40,7 @@ export const getMadrasah = async (req, res) => {
  * - namaMadrasah (3-120 char)
  * - alamat (5-500 char)
  * - jumlahSiswa (integer >0)
- * Lainnya (nomorMadrasah, jenjang, statusKepemilikan, slug, kelompok) = 400
+ * Lainnya (nsm, jenjang, statusKepemilikan, slug, kelompok) = 400
  * Slug TIDAK regenerate saat nama berubah.
  */
 export const updateMadrasah = async (req, res) => {

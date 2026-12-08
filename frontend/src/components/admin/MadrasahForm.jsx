@@ -7,11 +7,12 @@ const inputCls = (hasErr) => `mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 bg
 
 /**
  * MadrasahForm — modal create/edit madrasah.
- * Mode edit: jenjang & statusKepemilikan & BMU immutable (disabled).
+ * Mode edit: jenjang & statusKepemilikan & NSM immutable (disabled).
  * Props: { onClose, onSubmit, initial = null }
  */
 export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
   const isEdit = Boolean(initial);
+  const [nsm, setNsm] = useState(initial?.nsm ?? '');
   const [nama, setNama] = useState(initial?.namaMadrasah ?? '');
   const [jenjang, setJenjang] = useState(initial?.jenjang ?? 'MI');
   const [kepemilikan, setKepemilikan] = useState(initial?.statusKepemilikan ?? 'Swasta');
@@ -21,12 +22,14 @@ export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
 
   const handle = () => {
     const e = {};
+    if (!isEdit && !/^\d{12}$/.test(nsm.trim())) e.nsm = 'NSM harus 12 digit angka';
     if (!nama.trim()) e.nama = 'Nama madrasah wajib';
-    const n = parseInt(siswa, 10);
-    if (!Number.isFinite(n) || n <= 0) e.siswa = 'Jumlah siswa harus angka > 0';
+    const n = siswa === '' ? 0 : parseInt(siswa, 10);
+    if (!Number.isFinite(n) || n < 0) e.siswa = 'Jumlah siswa harus angka >= 0';
     setErr(e);
     if (Object.keys(e).length) return;
     onSubmit({
+      nsm: nsm.trim(),
       namaMadrasah: nama.trim(),
       jenjang,
       statusKepemilikan: kepemilikan,
@@ -48,8 +51,22 @@ export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
           {isEdit && (
             <div className="flex items-center gap-2 rounded-[12px] bg-zinc-50 border-2 border-zinc-100 px-3 py-2.5">
               <Buildings size={14} weight="regular" color="#777777" className="shrink-0" />
-              <span className="text-[12px] font-mono font-black text-charcoal">{initial.nomorMadrasah}</span>
+              <span className="text-[12px] font-mono font-black text-charcoal">{initial.nsm}</span>
               <span className="text-[11px] font-bold text-faded">• Kelompok {kelompokLabel(initial.kelompok)}</span>
+            </div>
+          )}
+
+          {!isEdit && (
+            <div>
+              <label htmlFor="madrasah-nsm" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">NSM <span className="text-red-600">*</span></label>
+              <input
+                id="madrasah-nsm" name="nsm" type="text" inputMode="numeric" autoComplete="off"
+                value={nsm}
+                onChange={(e) => setNsm(e.target.value.replace(/\D/g, '').slice(0, 12))}
+                placeholder="111235140001"
+                className={inputCls(Boolean(err.nsm))}
+              />
+              {err.nsm && <div className="text-[11px] font-bold text-red-600 mt-1">{err.nsm}</div>}
             </div>
           )}
 
@@ -91,9 +108,9 @@ export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="madrasah-siswa" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Jumlah Siswa <span className="text-red-600">*</span></label>
+              <label htmlFor="madrasah-siswa" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Jumlah Siswa</label>
               <input
-                id="madrasah-siswa" name="jumlahSiswa" type="number" min={1}
+                id="madrasah-siswa" name="jumlahSiswa" type="number" min={0}
                 autoComplete="off"
                 value={siswa}
                 onChange={(e) => setSiswa(e.target.value.replace(/\D/g, ''))}
@@ -118,8 +135,8 @@ export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
             <Buildings size={16} weight="regular" color="#777777" className="shrink-0 mt-0.5" />
             <p className="text-[11px] leading-5 font-medium text-pencil">
               {isEdit
-                ? 'Nomor BMU, jenjang, dan kepemilikan tidak dapat diubah. Nama & jumlah siswa bebas diubah.'
-                : 'Nomor <b>BMU-XXXXXX</b> dan slug dibuat otomatis. Kelompok mengikuti jenjang; negeri dan swasta digabung.'}
+                ? 'NSM, jenjang, dan kepemilikan tidak dapat diubah. Nama, alamat & jumlah siswa bebas diubah.'
+                : 'NSM harus unik dan menjadi identitas login operator. Kelompok mengikuti jenjang; negeri dan swasta digabung.'}
             </p>
           </div>
 

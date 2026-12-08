@@ -84,7 +84,7 @@ export default function MadrasahDetail() {
         // adapt madrasah to ProfileHeader shape (mock-compatible)
         const adapted = {
           nama: m.namaMadrasah || m.nama || '-',
-          bmuId: m.nomorMadrasah || m.bmuId || '-',
+          bmuId: m.nsm || m.bmuId || '-',
           jenjang: m.jenjang || '',
           status: m.statusKepemilikan || m.status || '',
           kelompok: m.kelompok || m.jenjang || '',
