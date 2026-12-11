@@ -20,8 +20,9 @@ export function pageItems(page, totalPages) {
 
 /** Pagination bernomor + info "Menampilkan a–b dari total". page dihitung dari 1. */
 export default function Pagination({ page, total, pageSize = PAGE_SIZE, onChange, className = '' }) {
+  if (!total) return null; // tabel kosong sudah punya pesan sendiri
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const from = (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
   return (
     <nav aria-label="Navigasi halaman tabel" className={`px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-faded border-t-2 border-zinc-100 ${className}`}>
