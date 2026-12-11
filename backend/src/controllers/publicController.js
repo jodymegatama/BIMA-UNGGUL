@@ -4,16 +4,16 @@
 import { prisma } from '../db/prisma.js';
 import { HttpError } from '../utils/httpError.js';
 import { calculateRanking, calculateSkorMadrasah } from '../services/scoringService.js';
-import { resolveAktifPeriode, deriveStatus } from '../services/periodService.js';
-import { KELOMPOKS_LIST, STATUS_HISTORI_PERIODE, normalizeKelompok } from '../constants/periode.constants.js';
+import { resolvePeriodeTerkini, deriveStatus } from '../services/periodService.js';
+import { KELOMPOKS_LIST, normalizeKelompok } from '../constants/periode.constants.js';
 
 export async function leaderboard(req,res){
   const { periodeId, kelompok } = req.query;
-  // periodeId optional? resolve periode efektif (jendela tanggal) jika missing
+  // periodeId optional — fallback periode terkini (berjalan, atau terbaru yang sudah dimulai/final)
   let pid = periodeId ? parseInt(periodeId,10) : null;
   if (!pid) {
-    const latest = await resolveAktifPeriode();
-    if (!latest) throw new HttpError(404,'NO_PERIODE','Tidak ada periode aktif');
+    const latest = await resolvePeriodeTerkini();
+    if (!latest) throw new HttpError(404,'NO_PERIODE','Belum ada periode penilaian');
     pid = latest.id;
   }
   const periode = await prisma.periodePenilaian.findUnique({ where:{ id: pid }});
@@ -47,8 +47,9 @@ export async function madrasahDetail(req,res){
     const pid = parseInt(req.query.periodeId,10);
     if (Number.isFinite(pid)) periode = await prisma.periodePenilaian.findUnique({ where:{ id: pid }});
   }
-  if (!periode) periode = await resolveAktifPeriode();
+  if (!periode) periode = await resolvePeriodeTerkini();
   if (!periode) periode = await prisma.periodePenilaian.findFirst({ orderBy:{ tanggalMulai:'desc' } });
+  if (periode) periode = { ...periode, statusEfektif: deriveStatus(periode) };
   let skor = null;
   let prestasi = [];
   let ranking = null;
@@ -117,12 +118,12 @@ export async function masterMadrasah(req, res) {
 export default { leaderboard, madrasahDetail, listPeriodePublik, statsPublik, masterMadrasah };
 /**
  * GET /api/periode — daftar periode untuk FilterBar publik (id + nama + statusEfektif).
- * Publik hanya melihat periode yang masih relevan (tidak finalisasi/arsip) —
- * histori diarsip tidak tampil di leaderboard publik.
+ * Publik melihat semua periode yang sudah dimulai (termasuk final/arsip = hasil resmi);
+ * periode belum dimulai disembunyikan (keputusan 2026-12-10).
  */
 export async function listPeriodePublik(req,res){
   const rows = await prisma.periodePenilaian.findMany({
-    where: { status: { notIn: STATUS_HISTORI_PERIODE } },
+    where: { tanggalMulai: { lte: new Date() } },
     orderBy: { tanggalMulai: 'desc' },
     select: { id: true, namaPeriode: true, tahunCapaian: true, tanggalMulai: true, tanggalCutoff: true, status: true },
   });

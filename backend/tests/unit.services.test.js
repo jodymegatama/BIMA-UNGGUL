@@ -133,3 +133,24 @@ describe('validateItem — aturan ratio "X dari Y = Z%"', () => {
     expect(errs).toEqual([]);
   });
 });
+
+describe('resolvePeriodeTerkini — arsip hanya fallback terakhir', () => {
+  it('pilih non-arsip bila ada; arsip bila hanya itu yang tersisa', async () => {
+    const { vi } = await import('vitest');
+    const { prisma } = await import('../src/db/prisma.js');
+    const { resolvePeriodeTerkini } = await import('../src/services/periodService.js');
+    const spy = vi.spyOn(prisma.periodePenilaian, 'findFirst');
+    try {
+      // urutan panggilan: window aktif, fallback status aktif, non-arsip, semua
+      spy.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 2, status: 'finalisasi' });
+      expect(await resolvePeriodeTerkini()).toMatchObject({ id: 2 });
+      expect(spy.mock.calls[2][0].where.status).toEqual({ not: 'arsip' });
+
+      spy.mockReset();
+      spy.mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 1, status: 'arsip' });
+      expect(await resolvePeriodeTerkini()).toMatchObject({ id: 1, status: 'arsip' });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

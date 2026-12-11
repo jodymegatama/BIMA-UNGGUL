@@ -110,3 +110,18 @@ describe('countdownText (calendar-day-aware)', () => {
     expect(countdownText(null, NOW)).toBeNull();
   });
 });
+
+describe('TAHAP_INFO / tahapIndex / isHasilFinal', () => {
+  it('urutan tahap lifecycle tetap', async () => {
+    const { TAHAP_INFO } = await import('./periode');
+    expect(TAHAP_INFO.map((t) => t.key)).toEqual(['aktif', 'cutoff', 'penyelesaian_validasi', 'finalisasi', 'arsip']);
+    for (const t of TAHAP_INFO) { expect(t.operator).toBeTruthy(); expect(t.publik).toBeTruthy(); }
+  });
+  it('tahapIndex & isHasilFinal', async () => {
+    const { tahapIndex, isHasilFinal } = await import('./periode');
+    expect(tahapIndex('belum_dimulai')).toBe(-1);
+    expect(tahapIndex('finalisasi')).toBe(3);
+    expect(isHasilFinal('arsip')).toBe(true);
+    expect(isHasilFinal('penyelesaian_validasi')).toBe(false);
+  });
+});

@@ -1,10 +1,11 @@
 import { useEffect, useState, useRef, useMemo } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Trophy, Clock, Info, ShareNetwork, Buildings, CheckCircle, WarningCircle, ArrowsClockwise } from 'phosphor-react';
+import { Trophy, Clock, Info, ShareNetwork, Buildings, CheckCircle, WarningCircle, ArrowsClockwise, Archive } from 'phosphor-react';
 import FilterBar from '../../components/public/leaderboard/FilterBar';
 import PodiumTop3 from '../../components/public/PodiumTop3';
 import LeaderboardChart from '../../components/public/leaderboard/LeaderboardChart';
 import LeaderboardTable from '../../components/public/leaderboard/LeaderboardTable';
+import PeriodeTimeline, { HasilBadge } from '../../components/shared/PeriodeTimeline';
 import useRevealOnScroll from '../../hooks/useRevealOnScroll';
 import { apiGet } from '../../lib/api';
 import { KELOMPOKS, kelompokLabel, normalizeKelompok } from '../../constants/indikator';
@@ -86,7 +87,8 @@ export default function Leaderboard() {
         setPeriodes(list);
         // default periode: dari URL, kalau kosong pakai yang statusEfektif aktif
         if (!params.get('periode')) {
-          const aktif = list.find((p) => p.statusEfektif === 'aktif') || list[0];
+          // arsip tidak pernah jadi default selama ada periode lain
+          const aktif = list.find((p) => p.statusEfektif === 'aktif') || list.find((p) => p.statusEfektif !== 'arsip') || list[0];
           if (aktif) setParams((prev) => {
             const next = new URLSearchParams(prev);
             next.set('periode', aktif.namaPeriode);
@@ -204,8 +206,11 @@ export default function Leaderboard() {
           </div>
 
           <div className="flex flex-col items-start sm:items-end gap-2">
+            <HasilBadge status={statusEfektif} />
             <div className="inline-flex items-center gap-2 h-8 px-3 rounded-full bg-white border-2 border-zinc-200 shadow-sm text-[12px] font-bold">
-              <span className="w-2 h-2 rounded-full bg-eager animate-pulse" style={{ animation: 'pulse-live 1.6s ease infinite' }} />
+              {statusEfektif === 'aktif'
+                ? <span className="w-2 h-2 rounded-full bg-eager animate-pulse" style={{ animation: 'pulse-live 1.6s ease infinite' }} />
+                : <span className="w-2 h-2 rounded-full bg-zinc-300" />}
               <span className="text-charcoal font-black">{periodeInfo?.namaPeriode || periode}</span>
               <span className="w-px h-4 bg-zinc-200" />
               <span className="text-pencil">{kelompokLabel(kelompok)}</span>
@@ -220,6 +225,19 @@ export default function Leaderboard() {
         <div className="mt-6 reveal" style={{ transitionDelay: '0.06s' }}>
           <FilterBar periode={periode} kelompok={kelompok} onPeriode={setPeriode} onKelompok={setKelompok} periodes={periodes} />
         </div>
+
+        {/* Tahapan periode — publik tahu skor masih sementara atau sudah final */}
+        {!error && periodeInfo && statusEfektif !== 'belum_dimulai' && (
+          <div className="mt-4 reveal" style={{ transitionDelay: '0.08s' }}>
+            {statusEfektif === 'arsip' && (
+              <div role="status" className="mb-4 rounded-[12px] bg-zinc-50 border-2 border-zinc-200 px-4 py-3 flex items-center gap-2 text-[13px] font-bold text-pencil">
+                <Archive size={16} weight="fill" color="#777777" className="shrink-0" />
+                Anda melihat periode arsip — hasil resmi periode lampau.
+              </div>
+            )}
+            <PeriodeTimeline periode={{ ...periodeInfo, statusEfektif }} audience="publik" />
+          </div>
+        )}
 
         {/* Loading / Error / Empty / Content */}
         {loading && (

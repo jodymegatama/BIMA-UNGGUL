@@ -1,6 +1,7 @@
-import { Calendar, Funnel } from 'phosphor-react';
+import { useEffect, useRef, useState } from 'react';
+import { Calendar, Funnel, Archive, CaretDown } from 'phosphor-react';
 import { KELOMPOKS as KELOMPOK_LIST, kelompokLabel } from '../../../constants/indikator';
-import { deriveStatusClient, urgency, formatTanggal } from '../../../lib/periode';
+import { deriveStatusClient, urgency, formatTanggal, STATUS_LABEL } from '../../../lib/periode';
 
 // render pill dari registry frontend (constants/indikator.js KELOMPOKS)
 const KELOMPOKS = KELOMPOK_LIST.map((k) => ({ id: k, label: kelompokLabel(k) }));
@@ -10,6 +11,21 @@ const KELOMPOKS = KELOMPOK_LIST.map((k) => ({ id: k, label: kelompokLabel(k) }))
  * Props: { periode, kelompok, onPeriode, onKelompok }
  */
 export default function FilterBar({ periode, kelompok, onPeriode, onKelompok, periodes = [] }) {
+  // Periode arsip tidak tampil sebagai chip utama — dipindah ke menu "Arsip" (keputusan 2026-12-11)
+  const utama = periodes.filter((p) => p.statusEfektif !== 'arsip');
+  const arsip = periodes.filter((p) => p.statusEfektif === 'arsip');
+  const arsipAktif = arsip.find((p) => p.namaPeriode === periode);
+  // Dropdown inline (bukan Popover fixed): tidak ikut tertutup saat scroll/resize — tutup via klik luar / Esc
+  const [arsipOpen, setArsipOpen] = useState(false);
+  const arsipRef = useRef(null);
+  useEffect(() => {
+    if (!arsipOpen) return undefined;
+    const onDown = (e) => { if (!arsipRef.current?.contains(e.target)) setArsipOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') setArsipOpen(false); };
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [arsipOpen]);
   const activePeriod = periodes.find((p) => p.namaPeriode === periode) || (periode ? { namaPeriode: periode } : null);
   // Status + tanggal cut-off periode terpilih (baris /api/periode publik memuat tanggalCutoff)
   const st = activePeriod?.statusEfektif || deriveStatusClient(activePeriod);
@@ -22,7 +38,7 @@ export default function FilterBar({ periode, kelompok, onPeriode, onKelompok, pe
       : st === 'belum_dimulai'
         ? `Belum dimulai${cutTgl ? ` • Cut-off ${cutTgl}` : ''}`
         : st
-          ? `Ditutup${cutTgl ? ` ${cutTgl}` : ''}`
+          ? `${STATUS_LABEL[st] || st}${st === 'finalisasi' || st === 'arsip' ? ' • hasil resmi' : cutTgl ? ` • ditutup ${cutTgl}` : ''}`
           : 'Nonaktif';
   return (
     <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-4 lg:p-5 shadow-card">
@@ -34,8 +50,8 @@ export default function FilterBar({ periode, kelompok, onPeriode, onKelompok, pe
           </span>
           <div>
             <div className="text-[11px] font-black tracking-wide text-faded uppercase">Periode penilaian</div>
-            <div className="flex items-center gap-2 mt-1.5">
-              {periodes.map((p) => {
+            <div className="flex flex-wrap items-center gap-2 mt-1.5">
+              {utama.map((p) => {
                 const active = p.namaPeriode === periode;
                 return (
                   <button
@@ -51,6 +67,43 @@ export default function FilterBar({ periode, kelompok, onPeriode, onKelompok, pe
                   </button>
                 );
               })}
+              {arsip.length > 0 && (
+                <div ref={arsipRef} className="relative">
+                <button
+                  type="button"
+                  aria-haspopup="menu"
+                  aria-expanded={arsipOpen}
+                  onClick={() => setArsipOpen((o) => !o)}
+                  className={`h-8 px-3 rounded-full border-2 text-[13px] font-black inline-flex items-center gap-1.5 transition ${
+                    arsipAktif
+                      ? 'bg-charcoal text-white border-black'
+                      : 'bg-white text-pencil border-zinc-200 hover:border-charcoal'
+                  }`}
+                >
+                  <Archive size={14} weight={arsipAktif ? 'fill' : 'regular'} />
+                  {arsipAktif ? `Arsip: ${arsipAktif.namaPeriode}` : 'Arsip'}
+                  <CaretDown size={12} weight="bold" />
+                </button>
+              {arsipOpen && (
+                <div role="menu" aria-label="Periode arsip" className="absolute left-0 top-full mt-2 z-30 w-[220px] rounded-[14px] border-2 border-zinc-200 bg-white p-3 shadow-float">
+                  <div className="text-[11px] font-black tracking-wide text-faded uppercase mb-2">Periode arsip</div>
+                  <div className="grid gap-1">
+                    {arsip.map((p) => (
+                      <button
+                        key={String(p.id)}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => { onPeriode(p.namaPeriode); setArsipOpen(false); }}
+                        className={`h-8 px-3 rounded-[10px] text-left text-[13px] font-black transition ${p.namaPeriode === periode ? 'bg-zinc-100 text-charcoal' : 'text-pencil hover:bg-zinc-50 hover:text-charcoal'}`}
+                      >
+                        {p.namaPeriode}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+                </div>
+              )}
               <span
                 className="hidden sm:inline-flex items-center gap-1.5 ml-2 text-[11px] font-bold text-faded"
                 title={u ? { normal: 'Periode berjalan', warning: 'Segera berakhir', danger: 'Segera berakhir', closed: 'Periode sudah ditutup', upcoming: 'Belum dimulai' }[u] : undefined}

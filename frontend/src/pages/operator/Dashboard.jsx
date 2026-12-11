@@ -10,7 +10,8 @@ import { formatSkor } from '../../lib/format';
 import { fetchSkorDetail, fetchRank } from '../../lib/operatorData';
 import { fetchNotifications } from '../../lib/notifications';
 import { sharedFlight, getKey } from '../../lib/singleFlight';
-import { deriveStatusClient, urgency, countdownText, formatTanggal, STATUS_LABEL } from '../../lib/periode';
+import { deriveStatusClient, urgency, countdownText, formatTanggal, STATUS_LABEL, isHasilFinal } from '../../lib/periode';
+import PeriodeTimeline from '../../components/shared/PeriodeTimeline';
 
 const ZERO_STATS = { Draft: 0, Menunggu: 0, Disetujui: 0, Ditolak: 0 };
 const STATUS_KEY = { draft: 'Draft', menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak' };
@@ -166,6 +167,9 @@ export default function OperatorDashboard() {
         </span>
       </div>
 
+      {/* tahapan lifecycle periode — operator tahu sedang di tahap mana & apa artinya */}
+      <PeriodeTimeline periode={periodeStatus} audience="operator" />
+
       {/* 4 stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((s) => (
@@ -191,7 +195,7 @@ export default function OperatorDashboard() {
               <span className="w-8 h-8 rounded-full bg-eager border-2 border-eager-dark shadow-sticker flex items-center justify-center text-white">
                 <Trophy size={14} weight="fill" color="white" />
               </span>
-              Skor sementara
+              {isHasilFinal(st) ? 'Skor final' : 'Skor sementara'}
             </h2>
             <span className="text-[11px] font-bold text-faded">Disetujui {stats.Disetujui}/{total} baris</span>
           </div>

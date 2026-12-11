@@ -79,6 +79,30 @@ export async function resolveAktifPeriode() {
   return prisma.periodePenilaian.findFirst({ where: { status: 'aktif' }, orderBy: { tanggalMulai: 'desc' } });
 }
 
+/**
+ * Periode untuk TAMPILAN (dashboard operator, leaderboard & detail publik):
+ * periode berjalan bila ada, selain itu periode terbaru yang sudah dimulai
+ * (termasuk cut-off/penyelesaian_validasi/finalisasi/arsip). Guard tulis tetap
+ * memakai resolveAktifPeriode().
+ */
+export async function resolvePeriodeTerkini() {
+  const aktif = await resolveAktifPeriode();
+  if (aktif) return aktif;
+  // arsip = periode lampau yang disembunyikan dari pilihan utama → hanya dipilih bila tak ada yang lain
+  const where = { tanggalMulai: { lte: new Date() } };
+  const orderBy = { tanggalMulai: 'desc' };
+  return (await prisma.periodePenilaian.findFirst({ where: { ...where, status: { not: 'arsip' } }, orderBy }))
+    ?? prisma.periodePenilaian.findFirst({ where, orderBy });
+}
+
+/** Guard validasi: periode finalisasi/arsip mengunci hasil (skor resmi tidak boleh berubah). */
+export async function assertPeriodeTerbuka(tx, periodeId) {
+  const p = await tx.periodePenilaian.findUnique({ where: { id: periodeId }, select: { status: true } });
+  if (p && (p.status === 'finalisasi' || p.status === 'arsip')) {
+    throw new HttpError(423, 'PERIOD_LOCKED', 'Periode sudah finalisasi/arsip — hasil validasi terkunci');
+  }
+}
+
 export async function listPeriode({ status, q } = {}) {
   const where = {};
   // Nilai di luar enum StatusPeriode ditolak Prisma dengan error yang berakhir jadi 500.
@@ -123,7 +147,7 @@ export async function updatePeriode(id, patch, { userId, ip }) {
   const existing = await prisma.periodePenilaian.findUnique({ where: { id: pid } });
   if (!existing) throw new HttpError(404, 'NOT_FOUND', 'Periode tidak ditemukan');
   if (existing.status === 'finalisasi' || existing.status === 'arsip') throw new HttpError(423, 'PERIOD_LOCKED', 'Periode sudah finalisasi/arsip, tidak bisa diedit');
-  // allow patch tanggalMulai/tanggalCutoff/status/namaPeriode
+  // allow patch tanggalMulai/tanggalCutoff/namaPeriode — status hanya lewat endpoint aksi lifecycle
   const data = {};
   if (patch.namaPeriode !== undefined) {
     const t = parseTahun(patch.namaPeriode);
@@ -133,7 +157,6 @@ export async function updatePeriode(id, patch, { userId, ip }) {
   }
   if (patch.tanggalMulai !== undefined) data.tanggalMulai = new Date(patch.tanggalMulai);
   if (patch.tanggalCutoff !== undefined) data.tanggalCutoff = new Date(patch.tanggalCutoff);
-  if (patch.status !== undefined) data.status = patch.status;
   if (data.tanggalMulai && data.tanggalCutoff && data.tanggalMulai >= data.tanggalCutoff) throw new HttpError(400, 'INVALID_RANGE', 'tanggalMulai harus sebelum tanggalCutoff');
 
   // Guard anti-overlap: hanya berlaku utk periode yang masih jalan
@@ -159,6 +182,14 @@ export async function finalizePeriode(id, { userId, ip }) {
     if (!p) throw new HttpError(404, 'NOT_FOUND', 'Periode tidak ditemukan');
     if (p.status === 'finalisasi') throw new HttpError(400, 'ALREADY_FINALIZED', 'Periode sudah finalisasi');
     if (p.status === 'arsip') throw new HttpError(400, 'ARCHIVED', 'Periode sudah diarsip');
+    const eff = deriveStatus(p);
+    if (eff !== 'cutoff' && eff !== 'penyelesaian_validasi') {
+      throw new HttpError(400, 'INVALID_TRANSITION', 'Finalisasi hanya bisa setelah cut-off atau saat penyelesaian validasi');
+    }
+    const pending = await tx.submissionItem.count({ where: { periodeId: pid, status: 'menunggu', deletedAt: null } });
+    if (pending > 0) {
+      throw new HttpError(409, 'PENDING_VALIDATION', `Masih ada ${pending} submission menunggu validasi — selesaikan dulu sebelum finalisasi`);
+    }
     const before = { status: p.status };
     const updated = await tx.periodePenilaian.update({ where: { id: pid }, data: { status: 'finalisasi' } });
     await tx.bobotIndikator.updateMany({ where: { periodeId: pid }, data: { terkunci: true } });
@@ -177,10 +208,10 @@ export async function reopenPeriode(id, { alasan, userId, ip }) {
     if (!p) throw new HttpError(404, 'NOT_FOUND', 'Periode tidak ditemukan');
     if (p.status !== 'finalisasi') throw new HttpError(400, 'NOT_FINALIZED', 'Hanya periode finalisasi yang bisa di-reopen');
     const before = { status: p.status };
-    // reopen ke aktif (atau penyelesaian_validasi — pilih aktif agar write kembali diizinkan)
-    const updated = await tx.periodePenilaian.update({ where: { id: pid }, data: { status: 'aktif' } });
+    // reopen ke penyelesaian_validasi: validasi dibuka lagi, input operator tetap tertutup
+    const updated = await tx.periodePenilaian.update({ where: { id: pid }, data: { status: 'penyelesaian_validasi' } });
     await tx.bobotIndikator.updateMany({ where: { periodeId: pid }, data: { terkunci: false } });
-    await recordAuditLog({ userId, action: 'reopen_period', entity: 'PeriodePenilaian', entityId: pid, dataSebelum: before, dataSesudah: { status: 'aktif' }, alasan: clean, ipAddress: ip }, tx);
+    await recordAuditLog({ userId, action: 'reopen_period', entity: 'PeriodePenilaian', entityId: pid, dataSebelum: before, dataSesudah: { status: 'penyelesaian_validasi' }, alasan: clean, ipAddress: ip }, tx);
     return updated;
   }, TX_OPTS);
 }
@@ -194,9 +225,8 @@ export async function deletePeriode(id, { userId, ip }) {
   if (existing.status === 'finalisasi' || existing.status === 'arsip')
     throw new HttpError(423, 'PERIOD_LOCKED', 'Periode finalisasi/arsip tidak bisa dihapus');
 
-  // KEPUTUSAN USER (2026-08-30): hapus tetap dijalankan walau ada submission/skor.
-  // Semua data terkait di-cascade manual dalam satu transaction (prisma deleteMany),
-  // jumlah data dikembalikan untuk ditampilkan di toast/modal konfirmasi.
+  // KEPUTUSAN USER (2026-12-10): hapus ditolak bila periode masih punya submission aktif.
+  // Bobot & submission soft-deleted tetap di-cascade dalam satu transaction (prisma deleteMany).
   return prisma.$transaction(async (tx) => {
     // Re-check status DI DALAM txn (anti-TOCTOU: finalize/reopen bisa terjadi antar-sesi)
     const locked = await tx.periodePenilaian.findUnique({ where: { id: pid }, select: { status: true } });
@@ -204,6 +234,10 @@ export async function deletePeriode(id, { userId, ip }) {
     if (locked.status === 'finalisasi' || locked.status === 'arsip')
       throw new HttpError(423, 'PERIOD_LOCKED', 'Periode finalisasi/arsip tidak bisa dihapus');
 
+    const aktifCount = await tx.submissionItem.count({ where: { periodeId: pid, deletedAt: null } });
+    if (aktifCount > 0) {
+      throw new HttpError(409, 'PERIOD_HAS_DATA', `Periode masih punya ${aktifCount} submission — tidak bisa dihapus`);
+    }
     const [subCount, bobotCount] = await Promise.all([
       tx.submissionItem.count({ where: { periodeId: pid } }),
       tx.bobotIndikator.count({ where: { periodeId: pid } }),
@@ -217,4 +251,43 @@ export async function deletePeriode(id, { userId, ip }) {
   }, TX_OPTS);
 }
 
-export default { listPeriode, createPeriode, updatePeriode, deletePeriode, finalizePeriode, reopenPeriode, deriveStatus, resolveAktifPeriode };
+export async function startPenyelesaianValidasi(id, { userId, ip }) {
+  const pid = parseInt(id, 10);
+  if (!Number.isFinite(pid)) throw new HttpError(400, 'INVALID_ID', 'ID tidak valid');
+  return prisma.$transaction(async (tx) => {
+    const p = await tx.periodePenilaian.findUnique({ where: { id: pid } });
+    if (!p) throw new HttpError(404, 'NOT_FOUND', 'Periode tidak ditemukan');
+    if (deriveStatus(p) !== 'cutoff') throw new HttpError(400, 'INVALID_TRANSITION', 'Penyelesaian validasi hanya bisa dimulai setelah cut-off');
+    const updated = await tx.periodePenilaian.update({ where: { id: pid }, data: { status: 'penyelesaian_validasi' } });
+    await recordAuditLog({ userId, action: 'start_validation_phase', entity: 'PeriodePenilaian', entityId: pid, dataSebelum: { status: p.status }, dataSesudah: { status: 'penyelesaian_validasi' }, ipAddress: ip }, tx);
+    return updated;
+  }, TX_OPTS);
+}
+
+export async function archivePeriode(id, { userId, ip }) {
+  const pid = parseInt(id, 10);
+  if (!Number.isFinite(pid)) throw new HttpError(400, 'INVALID_ID', 'ID tidak valid');
+  return prisma.$transaction(async (tx) => {
+    const p = await tx.periodePenilaian.findUnique({ where: { id: pid } });
+    if (!p) throw new HttpError(404, 'NOT_FOUND', 'Periode tidak ditemukan');
+    if (p.status !== 'finalisasi') throw new HttpError(400, 'INVALID_TRANSITION', 'Hanya periode finalisasi yang bisa diarsip');
+    const updated = await tx.periodePenilaian.update({ where: { id: pid }, data: { status: 'arsip' } });
+    await recordAuditLog({ userId, action: 'archive_period', entity: 'PeriodePenilaian', entityId: pid, dataSebelum: { status: p.status }, dataSesudah: { status: 'arsip' }, ipAddress: ip }, tx);
+    return updated;
+  }, TX_OPTS);
+}
+
+export async function unarchivePeriode(id, { userId, ip }) {
+  const pid = parseInt(id, 10);
+  if (!Number.isFinite(pid)) throw new HttpError(400, 'INVALID_ID', 'ID tidak valid');
+  return prisma.$transaction(async (tx) => {
+    const p = await tx.periodePenilaian.findUnique({ where: { id: pid } });
+    if (!p) throw new HttpError(404, 'NOT_FOUND', 'Periode tidak ditemukan');
+    if (p.status !== 'arsip') throw new HttpError(400, 'INVALID_TRANSITION', 'Hanya periode arsip yang bisa dibatalkan arsipnya');
+    const updated = await tx.periodePenilaian.update({ where: { id: pid }, data: { status: 'finalisasi' } });
+    await recordAuditLog({ userId, action: 'unarchive_period', entity: 'PeriodePenilaian', entityId: pid, dataSebelum: { status: 'arsip' }, dataSesudah: { status: 'finalisasi' }, ipAddress: ip }, tx);
+    return updated;
+  }, TX_OPTS);
+}
+
+export default { listPeriode, createPeriode, updatePeriode, deletePeriode, finalizePeriode, reopenPeriode, startPenyelesaianValidasi, archivePeriode, unarchivePeriode, deriveStatus, resolveAktifPeriode, resolvePeriodeTerkini, assertPeriodeTerbuka };

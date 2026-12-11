@@ -9,6 +9,7 @@ import useRevealOnScroll from '../../hooks/useRevealOnScroll';
 import { apiGet } from '../../lib/api';
 import { INDIKATORS } from '../../constants/indikator';
 import { formatSkor } from '../../lib/format';
+import { HasilBadge } from '../../components/shared/PeriodeTimeline';
 
 /**
  * MadrasahDetail — /madrasah/:slug (PRD US9)
@@ -183,6 +184,11 @@ export default function MadrasahDetail() {
         {/* Header */}
         <div className="reveal">
           <ProfileHeader madrasah={madrasahUi} periode={periode?.namaPeriode || '2026/2027'} />
+          {periode?.statusEfektif && (
+            <div className="mt-3 flex items-center gap-2 text-[12px] font-bold text-pencil">
+              <HasilBadge status={periode.statusEfektif} /> Periode {periode.namaPeriode}
+            </div>
+          )}
         </div>
 
         {/* Chart + Table */}

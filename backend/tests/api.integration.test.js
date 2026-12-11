@@ -255,12 +255,12 @@ describe.skipIf(!dbGate())('Endpoint publik (tanpa auth)', () => {
     expect(res.body.kelompokCount).toBe(4);
   });
 
-  it('GET /api/periode -> 200 daftar non-finalisasi/arsip', async () => {
+  it('GET /api/periode -> 200 daftar periode yang sudah dimulai (termasuk final/arsip)', async () => {
     const res = await request(app).get('/api/periode');
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.data)).toBe(true);
     for (const p of res.body.data) {
-      expect(['finalisasi', 'arsip']).not.toContain(p.status);
+      expect(p.statusEfektif).not.toBe('belum_dimulai');
       expect(typeof p.statusEfektif).toBe('string');
     }
   });
