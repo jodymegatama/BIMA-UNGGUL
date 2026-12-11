@@ -1,13 +1,16 @@
 import { XCircle, Trash, ArrowClockwise, WarningCircle, Buildings } from 'phosphor-react';
 import DeleteRequestStatusBadge from './DeleteRequestStatusBadge';
+import Pagination, { useClientPage, NO_CELL } from '../shared/Pagination';
 
 export default function DeleteRequestPanel({ items = [], onAjukan, onBatal }) {
+  const pg = useClientPage(items);
   return (
     <div className="rounded-[16px] border-2 border-zinc-200 bg-white overflow-hidden shadow-card">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-zinc-50 border-b-2 border-zinc-100">
+              <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-center">No</th>
               <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Indikator</th>
               <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Capaian</th>
               <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Tgl Disetujui</th>
@@ -16,8 +19,9 @@ export default function DeleteRequestPanel({ items = [], onAjukan, onBatal }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100">
-            {items.map((it) => (
+            {pg.pageRows.map((it, i) => (
               <tr key={it.id} className="hover:bg-zinc-50/70">
+                <td className={`px-4 py-3 ${NO_CELL}`}>{pg.offset + i + 1}</td>
                 <td className="px-4 py-3">
                   <div className="text-[12px] font-black text-charcoal leading-tight">{it.indikatorNama}</div>
                   <div className="text-[11px] font-mono font-bold text-faded">{it.indikatorKode}</div>
@@ -77,6 +81,7 @@ export default function DeleteRequestPanel({ items = [], onAjukan, onBatal }) {
           <div className="text-[12px] font-medium text-pencil">Hanya capaian Disetujui yang bisa diajukan hapus.</div>
         </div>
       )}
+      <Pagination page={pg.page} total={pg.total} onChange={pg.setPage} />
     </div>
   );
 }

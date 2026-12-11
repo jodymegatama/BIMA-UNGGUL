@@ -2,6 +2,7 @@ import { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Trophy, ArrowUp, ArrowDown, ArrowsDownUp, Clock, CheckCircle, Hash } from 'phosphor-react';
 import { formatSkor } from '../../../lib/format';
+import Pagination, { useClientPage } from '../../shared/Pagination';
 
 function SortIcon({ active, dir }) {
   if (!active) return <ArrowsDownUp size={12} weight="bold" color="#afafaf" />;
@@ -33,6 +34,7 @@ export default function LeaderboardTable({ data = [] }) {
     });
     return arr;
   }, [rows, sort]);
+  const pg = useClientPage(sorted, `${sort.key}|${sort.dir}`);
 
   const toggle = (key) => {
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: key === 'skor' ? 'desc' : 'asc' }));
@@ -98,7 +100,7 @@ export default function LeaderboardTable({ data = [] }) {
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100">
-            {sorted.map((r) => (
+            {pg.pageRows.map((r) => (
               <tr key={r.bmuId} className="hover:bg-zinc-50/70 transition">
                 <td className="px-4 py-3 whitespace-nowrap">
                   <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white border-2 border-zinc-200 text-[12px] font-black text-charcoal">
@@ -145,6 +147,8 @@ export default function LeaderboardTable({ data = [] }) {
           </tbody>
         </table>
       </div>
+
+      <Pagination page={pg.page} total={pg.total} onChange={pg.setPage} />
 
       <div className="px-5 py-3 bg-zinc-50 border-t-2 border-zinc-100 flex items-center justify-between text-[11px] font-bold text-pencil">
         <span className="inline-flex items-center gap-1.5">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { WarningCircle, MagnifyingGlass } from 'phosphor-react';
 import { apiFetch } from '../../lib/api';
+import Pagination, { useClientPage, NO_CELL } from '../../components/shared/Pagination';
 
 const umurHari = (d) => (d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400000) : null);
 
@@ -31,6 +32,7 @@ export default function MonitoringPengawas() {
     }[sort];
     return [...list].sort((a, b) => key(a) - key(b) || a.name.localeCompare(b.name));
   }, [res, q, sort]);
+  const pg = useClientPage(rows, `${q}|${sort}`);
 
   return (
     <div className="space-y-5">
@@ -66,6 +68,7 @@ export default function MonitoringPengawas() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-zinc-50 border-b-2 border-zinc-100 text-[11px] font-black tracking-wide text-faded uppercase">
+                <th className="px-4 py-3 text-center">No</th>
                 <th className="px-4 py-3">Pengawas</th>
                 <th className="px-4 py-3 text-right">Binaan</th>
                 <th className="px-4 py-3 text-right">Menunggu</th>
@@ -77,10 +80,11 @@ export default function MonitoringPengawas() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
-              {rows.map((p) => {
+              {pg.pageRows.map((p, i) => {
                 const tertua = umurHari(p.antreanTertua);
                 return (
                   <tr key={p.id}>
+                    <td className={`px-4 py-3 ${NO_CELL}`}>{pg.offset + i + 1}</td>
                     <td className="px-4 py-3">
                       <div className="text-[12px] font-black text-charcoal leading-tight">{p.name}</div>
                       <div className="text-[11px] font-bold text-pencil">
@@ -104,6 +108,7 @@ export default function MonitoringPengawas() {
         </div>
         {!res && !err && <div className="p-8 text-center text-[13px] font-bold text-faded">Memuat data pengawas...</div>}
         {res && rows.length === 0 && <div className="p-8 text-center text-[13px] font-bold text-faded">Belum ada akun pengawas. Jalankan impor binaan (npm run db:import-pengawas).</div>}
+        {res && <Pagination page={pg.page} total={pg.total} onChange={pg.setPage} />}
       </div>
     </div>
   );

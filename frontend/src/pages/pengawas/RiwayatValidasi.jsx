@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../../lib/api';
 import { kelompokLabel } from '../../constants/indikator';
+import Pagination, { PAGE_SIZE, NO_CELL } from '../../components/shared/Pagination';
 
 const AKSI = {
   approve: { text: 'Disetujui', cls: 'bg-story border-[#b8eb8a] text-eager-dark' },
@@ -16,7 +17,7 @@ export default function RiwayatValidasi() {
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
-    const q = new URLSearchParams({ page: String(page), limit: '20' });
+    const q = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
     if (aksi) q.set('aksi', aksi);
     try {
       setRes(await apiFetch(`/api/pengawas/riwayat?${q.toString()}`, { auth: true }));
@@ -53,6 +54,7 @@ export default function RiwayatValidasi() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-zinc-50 border-b-2 border-zinc-100 text-[11px] font-black tracking-wide text-faded uppercase">
+                <th className="px-4 py-3 text-center">No</th>
                 <th className="px-4 py-3">Waktu</th>
                 <th className="px-4 py-3">Madrasah</th>
                 <th className="px-4 py-3">Capaian</th>
@@ -60,11 +62,12 @@ export default function RiwayatValidasi() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
-              {rows.map((v) => {
+              {rows.map((v, i) => {
                 const a = AKSI[v.aksi] || AKSI.approve;
                 const si = v.submissionItem || {};
                 return (
                   <tr key={v.id}>
+                    <td className={`px-4 py-3 ${NO_CELL}`}>{(page - 1) * PAGE_SIZE + i + 1}</td>
                     <td className="px-4 py-3 text-[11px] font-bold text-pencil whitespace-nowrap">{new Date(v.createdAt).toLocaleString('id-ID')}</td>
                     <td className="px-4 py-3">
                       <div className="text-[12px] font-black text-charcoal leading-tight">{si.madrasah?.namaMadrasah || '-'}</div>
@@ -86,13 +89,7 @@ export default function RiwayatValidasi() {
         </div>
         {res && rows.length === 0 && <div className="p-8 text-center text-[13px] font-bold text-faded">Belum ada riwayat validasi.</div>}
         {!res && !err && <div className="p-8 text-center text-[13px] font-bold text-faded">Memuat riwayat...</div>}
-        <div className="px-4 py-3 flex items-center justify-between text-[11px] font-bold text-faded border-t-2 border-zinc-100">
-          <span>Total {res?.total ?? 0} • Hal {page}</span>
-          <div className="flex gap-2">
-            <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="h-7 px-3 rounded-full border-2 border-zinc-200 text-[11px] font-black text-charcoal hover:border-charcoal disabled:opacity-50">Prev</button>
-            <button disabled={rows.length < 20} onClick={() => setPage((p) => p + 1)} className="h-7 px-3 rounded-full border-2 border-zinc-200 text-[11px] font-black text-charcoal hover:border-charcoal disabled:opacity-50">Next</button>
-          </div>
-        </div>
+        <Pagination page={page} total={res?.total ?? 0} onChange={setPage} />
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { Trophy, CheckCircle } from 'phosphor-react';
 import { INDIKATORS } from '../../../constants/indikator';
 import { formatSkor } from '../../../lib/format';
+import { NO_CELL } from '../../shared/Pagination';
 
 /**
  * IndikatorTable — 9 baris, kolom Indikator + Skor. Pola sama LeaderboardTable tapi sederhana.
@@ -30,18 +31,20 @@ export default function IndikatorTable({ data = [] }) {
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-zinc-50 border-b-2 border-zinc-100">
+              <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-center">No</th>
               <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Indikator</th>
               <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-right">Skor</th>
               <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase hidden sm:table-cell">Kontribusi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100">
-            {data.map((row) => {
+            {data.map((row, i) => {
               const skorNum = typeof row.skor === 'number' ? row.skor : 0;
               const skorDisplay = row.skorDisplay ?? formatSkor(skorNum);
               const pct = total > 0 ? Math.round((skorNum / total) * 100) : 0;
               return (
                 <tr key={row.kode} className="hover:bg-zinc-50/70">
+                  <td className={`px-4 py-3 ${NO_CELL}`}>{i + 1}</td>
                   <td className="px-4 py-3">
                     <div className="text-[13px] font-black text-charcoal leading-tight">{row.nama}</div>
                     <div className="text-[11px] font-bold text-pencil">{row.kode}</div>
