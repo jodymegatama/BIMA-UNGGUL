@@ -11,6 +11,7 @@ import ValidasiFilterBar, { DEFAULT_FILTERS } from '../../components/admin/Valid
 import ValidasiDrawer from '../../components/admin/ValidasiDrawer';
 import DeleteRequestPanel from '../../components/admin/DeleteRequestPanel';
 import DeleteRequestDrawer from '../../components/admin/DeleteRequestDrawer';
+import Pagination, { PAGE_SIZE, NO_CELL } from '../../components/shared/Pagination';
 import { apiFetch } from '../../lib/api';
 import { sharedFlight, getKey } from '../../lib/singleFlight';
 import { createDeferredQueue } from '../../lib/deferredQueue';
@@ -309,12 +310,6 @@ export default function AntreanValidasi({ apiBase = '/api/admin', initialTab = '
     </button>
   );
 
-  const pager = (pg, setPg, count) => (
-    <div className="flex gap-2">
-      <button disabled={pg <= 1} onClick={() => setPg((p) => Math.max(1, p - 1))} className="h-7 px-3 rounded-full border-2 border-zinc-200 text-[11px] font-black text-charcoal hover:border-charcoal active:translate-y-[1px] transition disabled:opacity-50 disabled:hover:border-zinc-200 disabled:active:translate-y-0">Prev</button>
-      <button onClick={() => setPg((p) => p + 1)} disabled={count < 20} className="h-7 px-3 rounded-full border-2 border-zinc-200 text-[11px] font-black text-charcoal hover:border-charcoal active:translate-y-[1px] transition disabled:opacity-50 disabled:hover:border-zinc-200 disabled:active:translate-y-0">Next</button>
-    </div>
-  );
 
   return (
     <div className="space-y-5">
@@ -347,6 +342,7 @@ export default function AntreanValidasi({ apiBase = '/api/admin', initialTab = '
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="bg-zinc-50 border-b-2 border-zinc-100">
+                    <th className={`${TH} text-center`}>No</th>
                     <th className={TH}>Madrasah</th>
                     <th className={TH}>Capaian</th>
                     <th className={`${TH} text-center`}>Bukti</th>
@@ -357,10 +353,11 @@ export default function AntreanValidasi({ apiBase = '/api/admin', initialTab = '
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
-                  {viewRows.map((r) => {
+                  {viewRows.map((r, i) => {
                     const dis = disabledReasons(r);
                     return (
                       <tr key={r.id} className={`cursor-pointer transition ${selectedId === r.id ? 'bg-zinc-50' : 'hover:bg-zinc-50/70'}`} onClick={() => setSelectedId(r.id)}>
+                        <td className={`px-4 py-4 ${NO_CELL}`}>{(page - 1) * PAGE_SIZE + i + 1}</td>
                         <td className="px-4 py-4">
                           <div className="text-[12px] font-black text-charcoal leading-tight">{r.madrasahNama}</div>
                           <div className="text-[11px] font-bold text-pencil">{r.madrasahKelompok}</div>
@@ -406,10 +403,7 @@ export default function AntreanValidasi({ apiBase = '/api/admin', initialTab = '
               </table>
             </div>
             {viewRows.length === 0 && <div className="p-8 text-center text-[13px] font-bold text-faded">Tidak ada data sesuai filter {total ? `(${total} total)` : ''}</div>}
-            <div className="px-4 py-3 flex items-center justify-between text-[11px] font-bold text-faded border-t-2 border-zinc-100">
-              <span>Total {total} • Hal {page}</span>
-              {pager(page, setPage, rows.length)}
-            </div>
+            <Pagination page={page} total={total} onChange={setPage} />
           </div>
           )}
 
@@ -460,7 +454,10 @@ export default function AntreanValidasi({ apiBase = '/api/admin', initialTab = '
                 onView={(it) => setSelectedDeleteId(it.id)}
                 onApprove={(it, rect) => setPopover({ kind: 'hapus-approve', id: it.id, rect })}
                 onReject={(it, rect) => setPopover({ kind: 'hapus-reject', id: it.id, rect })}
-              />
+                offset={(deletePage - 1) * PAGE_SIZE}
+              >
+                <Pagination page={deletePage} total={deleteTotal} onChange={setDeletePage} />
+              </DeleteRequestPanel>
             )}
 
           <DeleteRequestDrawer
@@ -469,10 +466,6 @@ export default function AntreanValidasi({ apiBase = '/api/admin', initialTab = '
             onApprove={(it, rect) => setPopover({ kind: 'hapus-approve', id: it.id, rect })}
             onReject={(it, rect) => setPopover({ kind: 'hapus-reject', id: it.id, rect })}
           />
-          <div className="flex items-center justify-between text-[11px] font-bold text-faded">
-            <span>Total {deleteTotal} • Hal {deletePage}</span>
-            {pager(deletePage, setDeletePage, deleteRows.length)}
-          </div>
         </>
       )}
 

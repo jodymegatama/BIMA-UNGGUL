@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import AkunForm from '../../components/admin/AkunForm';
 import MadrasahTable from '../../components/admin/MadrasahTable';
 import BinaanModal from '../../components/admin/BinaanModal';
+import Pagination, { PAGE_SIZE, NO_CELL } from '../../components/shared/Pagination';
 
 const tabs = ['Semua', 'Menunggu', 'Aktif', 'Nonaktif'];
 
@@ -230,6 +231,7 @@ export default function ManajemenAkun() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-zinc-50 border-b-2 border-zinc-100">
+                <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-center">No</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Nama / Email</th>
                 {section === 'operator' && <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Madrasah</th>}
                 {section === 'pengawas' && <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Binaan</th>}
@@ -239,8 +241,9 @@ export default function ManajemenAkun() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
-              {filtered.map((r) => (
+              {filtered.map((r, i) => (
                 <tr key={r.id} className="hover:bg-zinc-50/70">
+                  <td className={`px-4 py-3 ${NO_CELL}`}>{(page - 1) * PAGE_SIZE + i + 1}</td>
                   <td className="px-4 py-3">
                     <div className="text-[12px] font-bold text-charcoal">{r.nama}</div>
                     <div className="text-[11px] font-mono font-medium text-pencil">{r.email || '—'}{r.nip ? <span className="text-faded"> - NIP {r.nip}</span> : null}</div>
@@ -321,13 +324,7 @@ export default function ManajemenAkun() {
           </table>
         </div>
         {filtered.length === 0 && <div className="p-8 text-center text-[13px] font-bold text-faded">Tidak ada akun sesuai filter {total ? `(${total} total)` : ''}</div>}
-        <div className="px-4 py-3 flex items-center justify-between text-[11px] font-bold text-faded border-t-2 border-zinc-100">
-          <span>Total {total} • Hal {page}</span>
-          <div className="flex gap-2">
-            <button disabled={page<=1} onClick={()=>setPage(p=>Math.max(1,p-1))} className="h-7 px-3 rounded-full border-2 border-zinc-200 text-[11px] font-black text-charcoal hover:border-charcoal active:translate-y-[1px] transition disabled:opacity-50 disabled:hover:border-zinc-200 disabled:active:translate-y-0">Prev</button>
-            <button onClick={()=>setPage(p=>p+1)} disabled={filtered.length<20} className="h-7 px-3 rounded-full border-2 border-zinc-200 text-[11px] font-black text-charcoal hover:border-charcoal active:translate-y-[1px] transition disabled:opacity-50 disabled:hover:border-zinc-200 disabled:active:translate-y-0">Next</button>
-          </div>
-        </div>
+        <Pagination page={page} total={total} onChange={setPage} />
       </div>
       )}
 

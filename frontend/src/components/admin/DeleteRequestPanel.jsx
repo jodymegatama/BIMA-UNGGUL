@@ -1,6 +1,7 @@
 import { Eye, CheckCircle, XCircle } from 'phosphor-react';
 import DeleteRequestStatusBadge from '../operator/DeleteRequestStatusBadge';
 import IconAction from '../shared/IconAction';
+import { NO_CELL } from '../shared/Pagination';
 
 const TH = 'px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase';
 
@@ -9,13 +10,14 @@ const TH = 'px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase'
  * baris lapang, pill soft, kolom AKSI ikon + tooltip. Popover/drawer dikelola parent.
  * onApprove/onReject menerima (item, rect) — rect = posisi ikon untuk menempatkan popover.
  */
-export default function DeleteRequestPanel({ items = [], onView, onApprove, onReject, activeId }) {
+export default function DeleteRequestPanel({ items = [], onView, onApprove, onReject, activeId, offset = 0, children }) {
   return (
     <div className="rounded-[16px] border-2 border-zinc-200 bg-white overflow-hidden shadow-card">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-zinc-50 border-b-2 border-zinc-100">
+              <th className={`${TH} text-center`}>No</th>
               <th className={TH}>Madrasah</th>
               <th className={TH}>Capaian</th>
               <th className={TH}>Alasan Operator</th>
@@ -25,10 +27,11 @@ export default function DeleteRequestPanel({ items = [], onView, onApprove, onRe
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100">
-            {items.map((it) => {
+            {items.map((it, i) => {
               const menunggu = it.statusRequest === 'Menunggu Persetujuan';
               return (
                 <tr key={it.id} className={`cursor-pointer transition ${activeId === it.id ? 'bg-zinc-50' : 'hover:bg-zinc-50/70'}`} onClick={() => onView?.(it)}>
+                  <td className={`px-4 py-4 ${NO_CELL}`}>{offset + i + 1}</td>
                   <td className="px-4 py-4">
                     <div className="text-[12px] font-black text-charcoal leading-tight">{it.madrasahNama}</div>
                     <div className="text-[11px] font-bold text-pencil">{it.madrasahKelompok}</div>
@@ -61,6 +64,7 @@ export default function DeleteRequestPanel({ items = [], onView, onApprove, onRe
         </table>
       </div>
       {items.length === 0 && <div className="p-8 text-center text-[13px] font-bold text-faded">Tidak ada permintaan hapus sesuai filter</div>}
+      {children}
     </div>
   );
 }

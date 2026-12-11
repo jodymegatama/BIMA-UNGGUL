@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import AuditLogFilterBar from '../../components/admin/AuditLogFilterBar';
 import AuditLogTable from '../../components/admin/AuditLogTable';
 import AuditLogDetailModal from '../../components/admin/AuditLogDetailModal';
+import Pagination, { PAGE_SIZE } from '../../components/shared/Pagination';
 import { apiFetch } from '../../lib/api';
 import { sharedFlight, getKey } from '../../lib/singleFlight';
 import { useAuth } from '../../context/AuthContext';
@@ -12,7 +13,6 @@ export default function AuditLog() {
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const perPage = 10;
   const [sortAsc, setSortAsc] = useState(false);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -29,7 +29,7 @@ export default function AuditLog() {
       if (filters.to) q.set('to', filters.to);
       if (filters.q) q.set('q', filters.q);
       q.set('page', String(page));
-      q.set('limit', String(perPage));
+      q.set('limit', String(PAGE_SIZE));
       q.set('order', sortAsc ? 'asc' : 'desc');
       // Halaman read-only: kunci dedup memuat seluruh query, jadi request yang sama
       // selalu aman dibagikan (tidak ada mutasi yang butuh baca ulang pasca-aksi).
@@ -61,7 +61,6 @@ export default function AuditLog() {
 
 
   const handleFilterChange = (next) => { setFilters(next); setPage(1); };
-  const totalPages = Math.max(1, Math.ceil(total / perPage));
 
   return (
     <div className="space-y-5">
@@ -75,17 +74,9 @@ export default function AuditLog() {
       {loading ? (
         <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-8 text-center text-[13px] font-bold text-faded">Memuat audit log...</div>
       ) : (
-        <AuditLogTable data={rows} onRowClick={setSelected} sortAsc={sortAsc} onToggleSort={() => setSortAsc((v) => !v)} />
-      )}
-
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold text-faded">Halaman {page} / {totalPages} — {total} entri</span>
-          <div className="flex gap-2">
-            <button disabled={page <= 1} onClick={() => setPage((p) => p - 1)} className="h-8 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-black hover:border-charcoal active:translate-y-[1px] transition disabled:opacity-50 disabled:hover:border-zinc-200 disabled:active:translate-y-0">Prev</button>
-            <button disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)} className="h-8 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-black hover:border-charcoal active:translate-y-[1px] transition disabled:opacity-50 disabled:hover:border-zinc-200 disabled:active:translate-y-0">Next</button>
-          </div>
-        </div>
+        <AuditLogTable data={rows} onRowClick={setSelected} sortAsc={sortAsc} onToggleSort={() => setSortAsc((v) => !v)} offset={(page - 1) * PAGE_SIZE}>
+          <Pagination page={page} total={total} pageSize={PAGE_SIZE} onChange={setPage} />
+        </AuditLogTable>
       )}
 
       <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 text-[11px] font-medium text-pencil">

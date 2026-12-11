@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { PlusCircle, Lock, LockOpen, Clock, WarningCircle, CheckCircle, Calendar, SpinnerGap, PencilSimple, Trash, Archive, ListChecks, ArrowCounterClockwise } from 'phosphor-react';
 import PeriodeStatusBadge from '../../components/admin/PeriodeStatusBadge';
 import PeriodeForm from '../../components/admin/PeriodeForm';
+import Pagination, { useClientPage, NO_CELL } from '../../components/shared/Pagination';
 import { apiFetch } from '../../lib/api';
 import { sharedFlight, getKey } from '../../lib/singleFlight';
 import { useAuth } from '../../context/AuthContext';
@@ -27,6 +28,7 @@ export default function ManajemenPeriode() {
   const [alasan, setAlasan] = useState('');
   const [err, setErr] = useState('');
   const [toast, setToast] = useState(null);
+  const pg = useClientPage(rows);
 
   // `dedupe` hanya untuk pemuatan awal: StrictMode menjalankan effect dua kali dan
   // endpoint ini juga dimuat AdminLayout/Dashboard (sharedFlight memakai URL sama).
@@ -188,6 +190,7 @@ export default function ManajemenPeriode() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-zinc-50 border-b-2 border-zinc-100">
+                <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-center">No</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Periode</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Mulai</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Cut-off</th>
@@ -197,8 +200,9 @@ export default function ManajemenPeriode() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
-              {rows.map((r) => (
+              {pg.pageRows.map((r, i) => (
                 <tr key={r.id} className="hover:bg-zinc-50/70">
+                  <td className={`px-4 py-3 ${NO_CELL}`}>{pg.offset + i + 1}</td>
                   <td className="px-4 py-3">
                     <div className="text-[13px] font-black text-charcoal">{r.nama}</div>
                     <div className="text-[11px] font-bold text-faded">Tahun {r.tahunCapaian}</div>
@@ -260,6 +264,7 @@ export default function ManajemenPeriode() {
           </table>
         </div>
         {rows.length===0 && <div className="p-8 text-center text-[13px] font-bold text-faded">Belum ada periode — buat yang pertama.</div>}
+        <Pagination page={pg.page} total={pg.total} onChange={pg.setPage} />
       </div>
       )}
 

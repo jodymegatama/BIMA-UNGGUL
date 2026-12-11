@@ -6,6 +6,7 @@ import { sharedFlight, getKey } from '../../lib/singleFlight';
 import { formatSkor } from '../../lib/format';
 import { KELOMPOKS, kelompokLabel } from '../../constants/indikator';
 import StatusBadge from '../../components/shared/StatusBadge';
+import Pagination, { useClientPage, NO_CELL } from '../../components/shared/Pagination';
 
 const AKUN_LABEL = {
   aktif: { text: 'Aktif', cls: 'bg-story border-[#b8eb8a] text-eager-dark' },
@@ -128,6 +129,7 @@ export default function MadrasahBinaan({ view = 'binaan' }) {
     }
     return list;
   }, [rows, view, kelompok, q]);
+  const pg = useClientPage(filtered, `${view}|${kelompok}|${q}`);
 
   const v = VIEWS[view] || VIEWS.binaan;
 
@@ -160,7 +162,7 @@ export default function MadrasahBinaan({ view = 'binaan' }) {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-zinc-50 border-b-2 border-zinc-100 text-[11px] font-black tracking-wide text-faded uppercase">
-                  {view === 'leaderboard' && <th className="px-4 py-3">Peringkat</th>}
+                  {view === 'leaderboard' ? <th className="px-4 py-3">Peringkat</th> : <th className="px-4 py-3 text-center">No</th>}
                   <th className="px-4 py-3">Madrasah</th>
                   <th className="px-4 py-3">Akun operator</th>
                   <th className="px-4 py-3">Capaian</th>
@@ -168,13 +170,13 @@ export default function MadrasahBinaan({ view = 'binaan' }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
-                {filtered.map((m) => (
+                {pg.pageRows.map((m, i) => (
                   <tr key={m.id} className="hover:bg-zinc-50/70 cursor-pointer" onClick={() => setDetailId(m.id)}>
-                    {view === 'leaderboard' && (
+                    {view === 'leaderboard' ? (
                       <td className="px-4 py-3 text-[13px] font-black text-charcoal whitespace-nowrap">
                         {m.ranking ? <span className="inline-flex items-center gap-1">{m.ranking <= 3 && <Trophy size={14} weight="fill" color="#ffc800" />}#{m.ranking}<span className="text-[11px] font-bold text-faded">/{m.jumlahDiKelompok}</span></span> : '—'}
                       </td>
-                    )}
+                    ) : <td className={`px-4 py-3 ${NO_CELL}`}>{pg.offset + i + 1}</td>}
                     <td className="px-4 py-3">
                       <div className="text-[12px] font-black text-charcoal leading-tight">{m.namaMadrasah}</div>
                       <div className="text-[11px] font-bold text-pencil">{kelompokLabel(m.kelompok)} • {m.kecamatan || '-'} • NSM {m.nsm}</div>
@@ -190,7 +192,7 @@ export default function MadrasahBinaan({ view = 'binaan' }) {
             </table>
           </div>
           {filtered.length === 0 && <div className="p-8 text-center text-[13px] font-bold text-faded">{view === 'belum-aktif' ? 'Semua madrasah binaan sudah aktif.' : 'Tidak ada madrasah sesuai filter.'}</div>}
-          <div className="px-4 py-3 text-[11px] font-bold text-faded border-t-2 border-zinc-100">{filtered.length} dari {rows.length} madrasah binaan</div>
+          <Pagination page={pg.page} total={pg.total} onChange={pg.setPage} />
         </div>
       )}
 

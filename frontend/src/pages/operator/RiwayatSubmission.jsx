@@ -5,6 +5,7 @@ import { Funnel, MagnifyingGlass, PencilSimple, PaperPlaneTilt, Eye, WarningCirc
 import StatusBadge from '../../components/shared/StatusBadge';
 import CapaianRow from '../../components/operator/CapaianRow';
 import DeleteDraftModal from '../../components/operator/DeleteDraftModal';
+import Pagination, { useClientPage, NO_CELL } from '../../components/shared/Pagination';
 import { apiFetch } from '../../lib/api';
 import { sharedFlight, getKey } from '../../lib/singleFlight';
 import { validateRow, buildPayload } from '../../constants/indikator';
@@ -144,6 +145,7 @@ export default function RiwayatSubmission() {
     }
     return arr.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
   }, [rows, filter, q]);
+  const pg = useClientPage(filtered, `${filter}|${q}`);
 
   const updateRow = (id, field, val) => {
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, [field]: val, _error: {} } : r)));
@@ -328,6 +330,7 @@ export default function RiwayatSubmission() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="bg-zinc-50 border-b-2 border-zinc-100">
+                <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-center">No</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Indikator</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Kegiatan</th>
                 <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Status</th>
@@ -336,8 +339,9 @@ export default function RiwayatSubmission() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
-              {filtered.map((r) => (
+              {pg.pageRows.map((r, i) => (
                 <tr key={r.id} className="hover:bg-zinc-50/70">
+                  <td className={`px-4 py-3 ${NO_CELL}`}>{pg.offset + i + 1}</td>
                   <td className="px-4 py-3">
                     <div className="text-[12px] font-black text-charcoal leading-tight">{r.indikatorNama}</div>
                     <div className="text-[11px] font-mono font-bold text-faded">{r.indikatorKode}</div>
@@ -447,6 +451,7 @@ export default function RiwayatSubmission() {
             <div className="text-[12px] font-medium text-pencil">Ubah filter atau tambah capaian baru.</div>
           </div>
         )}
+        <Pagination page={pg.page} total={pg.total} onChange={pg.setPage} />
       </div>
 
       {/* Modal konfirmasi hapus draft — hard delete + audit trail */}

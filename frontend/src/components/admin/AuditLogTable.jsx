@@ -1,4 +1,5 @@
 import { Clock, User, ShieldCheck } from 'phosphor-react';
+import { NO_CELL } from '../shared/Pagination';
 
 const actionMeta = {
   login: { label: 'Login', color: 'bg-white border-zinc-200 text-charcoal', icon: User },
@@ -25,13 +26,14 @@ function humanAction(action) {
   return actionMeta[action]?.label || action;
 }
 
-export default function AuditLogTable({ data = [], onRowClick, sortAsc = false, onToggleSort }) {
+export default function AuditLogTable({ data = [], onRowClick, sortAsc = false, onToggleSort, offset = 0, children }) {
   return (
     <div className="rounded-[16px] border-2 border-zinc-200 bg-white overflow-hidden shadow-card">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="bg-zinc-50 border-b-2 border-zinc-100">
+              <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-center">No</th>
               <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">
                 <button onClick={onToggleSort} className="inline-flex items-center gap-1 hover:text-charcoal active:translate-y-[1px] transition">
                   Waktu <Clock size={12} weight="bold" /> {sortAsc ? '↑' : '↓'}
@@ -45,7 +47,7 @@ export default function AuditLogTable({ data = [], onRowClick, sortAsc = false, 
             </tr>
           </thead>
           <tbody className="divide-y divide-zinc-100">
-            {data.map((row) => {
+            {data.map((row, i) => {
               const meta = actionMeta[row.action] || { label: row.action, color: 'bg-white border-zinc-200 text-charcoal', icon: Clock };
               const Icon = meta.icon;
               const perubahan =
@@ -59,6 +61,7 @@ export default function AuditLogTable({ data = [], onRowClick, sortAsc = false, 
                     : '-';
               return (
                 <tr key={row.id} className="hover:bg-zinc-50/70 cursor-pointer" onClick={() => onRowClick?.(row)}>
+                  <td className={`px-4 py-3 ${NO_CELL}`}>{offset + i + 1}</td>
                   <td className="px-4 py-3 text-[11px] font-bold text-pencil whitespace-nowrap">{new Date(row.createdAt).toLocaleString('id-ID')}</td>
                   <td className="px-4 py-3">
                     <div className="text-[12px] font-black text-charcoal leading-tight">{row.userNama}</div>
@@ -86,6 +89,7 @@ export default function AuditLogTable({ data = [], onRowClick, sortAsc = false, 
         </table>
       </div>
       {data.length === 0 && <div className="p-8 text-center text-[13px] font-bold text-faded">Tidak ada log sesuai filter</div>}
+      {children}
     </div>
   );
 }

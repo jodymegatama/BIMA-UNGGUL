@@ -4,6 +4,7 @@ import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { KELOMPOKS, kelompokLabel } from '../../constants/indikator';
 import MadrasahForm from './MadrasahForm';
+import Pagination, { PAGE_SIZE, NO_CELL } from '../shared/Pagination';
 
 export default function MadrasahTable() {
   const { token } = useAuth();
@@ -182,6 +183,7 @@ export default function MadrasahTable() {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-zinc-50 border-b-2 border-zinc-100">
+                  <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase text-center">No</th>
                   <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">NSM</th>
                   <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Nama Madrasah</th>
                   <th className="px-4 py-3 text-[11px] font-black tracking-wide text-faded uppercase">Kelompok</th>
@@ -192,8 +194,9 @@ export default function MadrasahTable() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
-                {rows.map((r) => (
+                {rows.map((r, i) => (
                   <tr key={r.id} className={`hover:bg-zinc-50/70 ${r.deletedAt ? 'opacity-60 bg-zinc-50/50' : ''}`}>
+                    <td className={`px-4 py-3 ${NO_CELL}`}>{(page - 1) * PAGE_SIZE + i + 1}</td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-mono font-black text-charcoal"><Hash size={11} weight="bold" /> {r.nsm}</span>
                     </td>
@@ -251,13 +254,7 @@ export default function MadrasahTable() {
             </table>
           </div>
           {rows.length === 0 && <div className="p-8 text-center text-[13px] font-bold text-faded">Tidak ada madrasah sesuai filter {total ? `(${total} total)` : ''}</div>}
-          <div className="px-4 py-3 flex items-center justify-between text-[11px] font-bold text-faded border-t-2 border-zinc-100">
-            <span>Total {total} • Hal {page}</span>
-            <div className="flex gap-2">
-              <button disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="h-7 px-3 rounded-full border-2 border-zinc-200 text-[11px] font-black text-charcoal hover:border-charcoal active:translate-y-[1px] transition disabled:opacity-50 disabled:hover:border-zinc-200 disabled:active:translate-y-0">Prev</button>
-              <button onClick={() => setPage((p) => p + 1)} disabled={rows.length < 20} className="h-7 px-3 rounded-full border-2 border-zinc-200 text-[11px] font-black text-charcoal hover:border-charcoal active:translate-y-[1px] transition disabled:opacity-50 disabled:hover:border-zinc-200 disabled:active:translate-y-0">Next</button>
-            </div>
-          </div>
+          <Pagination page={page} total={total} onChange={setPage} />
         </div>
       )}
 
