@@ -1,6 +1,6 @@
 import { prisma } from '../db/prisma.js';
 import { sortIndikators } from '../services/indikatorService.js';
-import { resolveAktifPeriode } from '../services/periodService.js';
+import { resolvePeriodeTerkini, deriveStatus } from '../services/periodService.js';
 import * as submissionService from '../services/submissionService.js';
 
 /**
@@ -117,7 +117,8 @@ export const getIndikatorStatus = async (req, res) => {
     if (!user) return res.status(404).json({ error: 'User not found' });
     if (!user.madrasahId) return res.status(400).json({ error: 'Operator belum terikat ke madrasah', code: 'NO_MADRASAH_BOUND' });
 
-    const periode = await resolveAktifPeriode();
+    // Periode TAMPILAN: tetap terlihat setelah cut-off/finalisasi agar operator tahu tahapnya.
+    const periode = await resolvePeriodeTerkini();
     const periodeId = periode?.id ?? null;
 
     const [indikators, groups] = await Promise.all([
@@ -158,7 +159,14 @@ export const getIndikatorStatus = async (req, res) => {
 
     return res.status(200).json({
       periode: periode
-        ? { id: periode.id, namaPeriode: periode.namaPeriode, status: periode.status, tanggalCutoff: periode.tanggalCutoff }
+        ? (() => {
+            const statusEfektif = deriveStatus(periode);
+            return {
+              id: periode.id, namaPeriode: periode.namaPeriode, status: periode.status,
+              tanggalMulai: periode.tanggalMulai, tanggalCutoff: periode.tanggalCutoff,
+              statusEfektif, inputTerbuka: statusEfektif === 'aktif',
+            };
+          })()
         : null,
       indikators: data,
       stats,
@@ -189,7 +197,7 @@ export const listSubmissionItems = async (req, res) => {
     const where = { madrasahId: user.madrasahId, deletedAt: null };
     if (status && VALID_ITEM_STATUS.includes(String(status))) where.status = String(status);
 
-    const periode = await resolveAktifPeriode();
+    const periode = await resolvePeriodeTerkini();
     if (periode) where.periodeId = periode.id;
 
     const items = await prisma.submissionItem.findMany({

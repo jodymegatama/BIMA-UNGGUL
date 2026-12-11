@@ -15,6 +15,7 @@ import { attachSkorPreview } from './scoringService.js';
 import { parseEnumParam } from '../utils/enumParam.js';
 import { StatusSubmission, StatusDeleteRequest } from '@prisma/client';
 import { normalizeKelompok } from '../constants/periode.constants.js';
+import { assertPeriodeTerbuka } from './periodService.js';
 
 // ---------- Helpers ----------
 function parsePagination(query) {
@@ -108,6 +109,7 @@ export async function approveSubmission({ id, adminId, ip, pengawasId }) {
     if (!item) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Submission tidak ditemukan');
     if (item.deletedAt) throw new HttpError(400, 'ALREADY_DELETED', 'Submission sudah dihapus');
     await assertBinaan(tx, item.madrasahId, pengawasId);
+    await assertPeriodeTerbuka(tx, item.periodeId);
     if (item.status !== 'menunggu') throw new HttpError(400, 'INVALID_STATUS', `Hanya status menunggu yang bisa di-approve (saat ini: ${item.status})`);
 
     const dataSebelum = { status: item.status };
@@ -158,6 +160,7 @@ export async function rejectSubmission({ id, adminId, alasan, ip, pengawasId }) 
     if (!item) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Submission tidak ditemukan');
     if (item.deletedAt) throw new HttpError(400, 'ALREADY_DELETED', 'Submission sudah dihapus');
     await assertBinaan(tx, item.madrasahId, pengawasId);
+    await assertPeriodeTerbuka(tx, item.periodeId);
     if (item.status !== 'menunggu') throw new HttpError(400, 'INVALID_STATUS', `Hanya status menunggu yang bisa di-reject (saat ini: ${item.status})`);
 
     const dataSebelum = { status: item.status };
@@ -211,6 +214,7 @@ export async function revokeSubmission({ id, adminId, alasan, ip, pengawasId }) 
     if (!item) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Submission tidak ditemukan');
     if (item.deletedAt) throw new HttpError(400, 'ALREADY_DELETED', 'Submission sudah dihapus');
     await assertBinaan(tx, item.madrasahId, pengawasId);
+    await assertPeriodeTerbuka(tx, item.periodeId);
     if (item.status !== 'disetujui') throw new HttpError(400, 'INVALID_STATUS', `Hanya status disetujui yang bisa di-revoke (saat ini: ${item.status})`);
 
     const dataSebelum = { status: item.status };
@@ -315,6 +319,7 @@ export async function approveDeleteRequest({ id, adminId, ip, pengawasId }) {
     if (!req.submissionItem) throw new HttpError(404, 'ITEM_NOT_FOUND', 'Submission terkait tidak ditemukan');
     await assertBinaan(tx, req.submissionItem.madrasahId, pengawasId);
     if (req.submissionItem.deletedAt) throw new HttpError(400, 'ALREADY_DELETED', 'Submission sudah dihapus sebelumnya');
+    await assertPeriodeTerbuka(tx, req.submissionItem.periodeId);
     if (req.submissionItem.status !== 'disetujui') throw new HttpError(400, 'INVALID_ITEM_STATUS', 'Hanya submission berstatus disetujui yang bisa dihapus');
 
     const dataSebelum = { status: req.status, submissionItemDeletedAt: req.submissionItem.deletedAt };

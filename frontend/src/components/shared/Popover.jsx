@@ -34,7 +34,8 @@ export default function Popover({ anchorRect, onClose, width = 300, children, la
     };
   }, [onClose]);
 
-  useEffect(() => { ref.current?.querySelector('textarea, button, input')?.focus(); }, []);
+  // preventScroll: saat fokus, panel masih di posisi -9999 — tanpa ini halaman ikut scroll & popover langsung tertutup
+  useEffect(() => { ref.current?.querySelector('textarea, button, input')?.focus({ preventScroll: true }); }, []);
 
   return (
     <div

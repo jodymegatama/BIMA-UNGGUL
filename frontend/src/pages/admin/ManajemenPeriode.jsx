@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { PlusCircle, Lock, LockOpen, Clock, WarningCircle, CheckCircle, Calendar, SpinnerGap, PencilSimple, Trash } from 'phosphor-react';
+import { PlusCircle, Lock, LockOpen, Clock, WarningCircle, CheckCircle, Calendar, SpinnerGap, PencilSimple, Trash, Archive, ListChecks, ArrowCounterClockwise } from 'phosphor-react';
 import PeriodeStatusBadge from '../../components/admin/PeriodeStatusBadge';
 import PeriodeForm from '../../components/admin/PeriodeForm';
 import { apiFetch } from '../../lib/api';
@@ -18,7 +18,8 @@ export default function ManajemenPeriode() {
   const [showForm, setShowForm] = useState(false);
   const [editRow, setEditRow] = useState(null);
   const [formErr, setFormErr] = useState('');
-  const [confirmFinal, setConfirmFinal] = useState(null);
+  const [confirmFinal, setConfirmFinal] = useState(null); // { row, kind: 'validasi'|'final'|'arsip' }
+  const [actErr, setActErr] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleteErr, setDeleteErr] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -76,13 +77,43 @@ export default function ManajemenPeriode() {
     }
   };
 
-  const handleFinal = async (id) => {
+  // Aksi transisi lifecycle (semua lewat modal konfirmasi yang sama)
+  const ACTIONS = {
+    validasi: {
+      path: 'penyelesaian-validasi', status: 'Penyelesaian Validasi', label: 'Ya, Mulai',
+      title: (n) => `Mulai penyelesaian validasi ${n}?`,
+      body: 'Input operator tetap tertutup. Pengawas & admin menuntaskan antrean validasi sebelum finalisasi.',
+      toast: (n) => `Periode ${n} masuk tahap Penyelesaian Validasi`,
+    },
+    final: {
+      path: 'finalisasi', status: 'Finalisasi', label: 'Ya, Finalisasi',
+      title: (n) => `Finalisasi ${n}?`,
+      body: 'Hasil menjadi resmi: validasi & bobot terkunci, publik melihat label "Hasil Final". Finalisasi ditolak bila masih ada submission menunggu validasi.',
+      toast: () => 'Periode difinalisasi — validasi & bobot terkunci',
+    },
+    arsip: {
+      path: 'arsip', status: 'Arsip', label: 'Ya, Arsipkan',
+      title: (n) => `Arsipkan ${n}?`,
+      body: 'Periode disembunyikan dari pilihan utama publik dan dipindah ke menu Arsip. Data tetap terkunci. Bisa dibatalkan.',
+      toast: (n) => `Periode ${n} diarsipkan`,
+    },
+    batalArsip: {
+      path: 'batal-arsip', status: 'Finalisasi', label: 'Ya, Batalkan',
+      title: (n) => `Batalkan arsip ${n}?`,
+      body: 'Periode kembali ke status Final dan tampil lagi di pilihan utama publik. Tercatat di audit log.',
+      toast: (n) => `Periode ${n} dikembalikan ke Final`,
+    },
+  };
+
+  const handleAction = async () => {
+    const { row, kind } = confirmFinal;
+    const a = ACTIONS[kind];
     try {
-      await apiFetch(`/api/admin/periode/${id}/finalisasi`, { method: 'POST', auth: true });
-      setRows((prev) => prev.map((r) => (String(r.id) === String(id) ? { ...r, status: 'Finalisasi' } : r)));
-      setConfirmFinal(null);
-      showToast('Periode difinalisasi — submission & bobot terkunci');
-    } catch (e) { showToast(e.message || 'Gagal finalisasi'); }
+      await apiFetch(`/api/admin/periode/${row.id}/${a.path}`, { method: 'POST', auth: true });
+      setRows((prev) => prev.map((r) => (String(r.id) === String(row.id) ? { ...r, status: a.status } : r)));
+      setConfirmFinal(null); setActErr('');
+      showToast(a.toast(row.nama));
+    } catch (e) { setActErr(e.message || 'Gagal memproses periode'); }
   };
 
   const handleReopen = async () => {
@@ -178,15 +209,30 @@ export default function ManajemenPeriode() {
                   <td className="px-4 py-3 text-[11px] font-bold text-pencil whitespace-nowrap flex items-center gap-1"><Clock size={12} weight="regular" /> {countdown(r.tanggalCutoff)}</td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <div className="flex justify-end gap-1.5">
-                      {r.status === 'Aktif' && (
-                        <button onClick={() => setConfirmFinal(r)} className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-ink text-white border-2 border-black text-[11px] font-black shadow-[0_2px_0_0_#000437] hover:brightness-[1.03] active:translate-y-[2px] active:shadow-none transition">
+                      {r.status === 'Cut-off' && (
+                        <button onClick={() => { setConfirmFinal({ row: r, kind: 'validasi' }); setActErr(''); }} className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black hover:border-charcoal active:translate-y-[1px] transition">
+                          <ListChecks size={12} weight="bold" /> Mulai Validasi Akhir
+                        </button>
+                      )}
+                      {['Cut-off', 'Penyelesaian Validasi'].includes(r.status) && (
+                        <button onClick={() => { setConfirmFinal({ row: r, kind: 'final' }); setActErr(''); }} className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-ink text-white border-2 border-black text-[11px] font-black shadow-[0_2px_0_0_#000437] hover:brightness-[1.03] active:translate-y-[2px] active:shadow-none transition">
                           <Lock size={12} weight="fill" color="white" /> Finalisasi
                         </button>
                       )}
-                      {r.status === 'Finalisasi' && (
-                        <button onClick={() => setReopen(r)} className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black hover:border-charcoal active:translate-y-[1px] transition">
-                          <LockOpen size={12} weight="regular" /> Reopen
+                      {r.status === 'Arsip' && (
+                        <button onClick={() => { setConfirmFinal({ row: r, kind: 'batalArsip' }); setActErr(''); }} className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black hover:border-charcoal active:translate-y-[1px] transition">
+                          <ArrowCounterClockwise size={12} weight="bold" /> Batal Arsip
                         </button>
+                      )}
+                      {r.status === 'Finalisasi' && (
+                        <>
+                          <button onClick={() => setReopen(r)} className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black hover:border-charcoal active:translate-y-[1px] transition">
+                            <LockOpen size={12} weight="regular" /> Reopen
+                          </button>
+                          <button onClick={() => { setConfirmFinal({ row: r, kind: 'arsip' }); setActErr(''); }} className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black hover:border-charcoal active:translate-y-[1px] transition">
+                            <Archive size={12} weight="regular" /> Arsipkan
+                          </button>
+                        </>
                       )}
                       <button
                         onClick={() => { setEditRow(r); setFormErr(''); }}
@@ -198,7 +244,8 @@ export default function ManajemenPeriode() {
                       </button>
                       <button
                         onClick={() => { setConfirmDelete(r); setDeleteErr(''); }}
-                        disabled={['Finalisasi', 'Arsip'].includes(r.status)}
+                        disabled={['Finalisasi', 'Arsip'].includes(r.status) || (r._count?.submissions ?? 0) > 0}
+                        title={(r._count?.submissions ?? 0) > 0 ? 'Periode berisi submission — tidak bisa dihapus' : undefined}
                         aria-label={`Hapus periode ${r.nama}`}
                         className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-bold text-pencil hover:border-red-300 hover:text-red-600 active:translate-y-[1px] transition disabled:opacity-40 disabled:pointer-events-none"
                       >
@@ -218,7 +265,7 @@ export default function ManajemenPeriode() {
 
       <div className="rounded-[12px] bg-amber-50 border-2 border-amber-200 p-3 flex gap-2">
         <Calendar size={16} weight="regular" color="#d97706" className="shrink-0 mt-0.5" />
-        <p className="text-[11px] leading-5 font-medium text-amber-900">Finalisasi mengunci submission & bobot. Reopen butuh alasan wajib dan tercatat di audit log — gunakan dengan hati-hati.</p>
+        <p className="text-[11px] leading-5 font-medium text-amber-900">Setelah cut-off: mulai validasi akhir, lalu finalisasi saat antrean validasi kosong. Finalisasi mengunci validasi & bobot. Reopen (alasan wajib, tercatat di audit log) mengembalikan periode ke Penyelesaian Validasi. Arsipkan memindahkan periode final ke menu Arsip publik dan bisa dibatalkan. Untuk mengoreksi periode arsip: Batal Arsip, lalu Reopen. Periode yang sudah berisi submission tidak bisa dihapus.</p>
       </div>
 
       {showForm && <PeriodeForm onClose={() => setShowForm(false)} onSubmit={handleCreate} serverError={formErr} />}
@@ -228,11 +275,12 @@ export default function ManajemenPeriode() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/30" onClick={() => setConfirmFinal(null)} />
           <div className="relative w-full max-w-[480px] rounded-[16px] border-2 border-zinc-200 bg-white p-6 shadow-float">
-            <h3 className="font-display font-black text-[16px] text-charcoal">Finalisasi {confirmFinal.nama}?</h3>
-            <p className="text-[13px] font-medium text-pencil mt-2">Periode akan terkunci. Submission & bobot tidak bisa diubah lagi. Yakin?</p>
+            <h3 className="font-display font-black text-[16px] text-charcoal">{ACTIONS[confirmFinal.kind].title(confirmFinal.row.nama)}</h3>
+            <p className="text-[13px] font-medium text-pencil mt-2">{ACTIONS[confirmFinal.kind].body}</p>
+            {actErr && <div className="mt-3 rounded-[12px] bg-red-50 border-2 border-red-200 text-red-900 px-4 py-3 text-[12px] font-bold">{actErr}</div>}
             <div className="mt-4 flex gap-2">
               <button onClick={() => setConfirmFinal(null)} className="flex-1 h-10 rounded-full bg-white border-2 border-zinc-200 text-[13px] font-black hover:border-charcoal active:translate-y-[1px] transition">Batal</button>
-              <button onClick={() => handleFinal(confirmFinal.id)} className="flex-1 h-10 rounded-full bg-ink text-white border-2 border-black text-[13px] font-black shadow-[0_3px_0_0_#000437] hover:brightness-[1.03] active:translate-y-[2px] active:shadow-none transition">Ya, Finalisasi</button>
+              <button onClick={handleAction} className="flex-1 h-10 rounded-full bg-ink text-white border-2 border-black text-[13px] font-black shadow-[0_3px_0_0_#000437] hover:brightness-[1.03] active:translate-y-[2px] active:shadow-none transition">{ACTIONS[confirmFinal.kind].label}</button>
             </div>
           </div>
         </div>
@@ -244,8 +292,8 @@ export default function ManajemenPeriode() {
           <div className="relative w-full max-w-[480px] rounded-[16px] border-2 border-zinc-200 bg-white p-6 shadow-float">
             <h3 className="font-display font-black text-[16px] text-charcoal">Hapus {confirmDelete.nama}?</h3>
             <p className="text-[13px] font-medium text-pencil mt-2">
-              Periode ini memiliki <b>{confirmDelete._count?.submissions ?? 0} submission</b> dan <b>{confirmDelete._count?.bobots ?? 0} bobot</b>.
-              Semua data tersebut akan <b className="text-red-600">DIHAPUS PERMANEN</b>. Apakah Anda yakin?
+              Periode ini memiliki <b>{confirmDelete._count?.bobots ?? 0} bobot</b> yang ikut <b className="text-red-600">DIHAPUS PERMANEN</b>.
+              Periode yang sudah berisi submission tidak bisa dihapus. Apakah Anda yakin?
             </p>
             <div className="mt-3 rounded-[12px] bg-amber-50 border-2 border-amber-200 p-3 flex gap-2">
               <WarningCircle size={16} weight="regular" color="#d97706" className="shrink-0 mt-0.5" />

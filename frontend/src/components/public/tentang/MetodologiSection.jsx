@@ -1,5 +1,6 @@
 import { ShieldCheck, GitBranch, Scales, Clock, Flag, WarningCircle, ArrowsLeftRight } from 'phosphor-react';
 import { KELOMPOKS, kelompokLabel } from '../../../constants/indikator';
+import { TAHAP_INFO } from '../../../lib/periode';
 
 /**
  * MetodologiSection — Bagian 3: Metodologi & Cara Kerja (PRD §6 Interaction, §11 formula, §9 lifecycle, 4 kelompok, tie-breaker)
@@ -96,19 +97,22 @@ export default function MetodologiSection() {
 
           <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-5">
             <div className="text-[11px] font-black tracking-wide text-faded uppercase flex items-center gap-1.5">
-              <Clock size={14} weight="regular" color="#afafaf" /> Lifecycle periode (publik ringkas)
+              <Clock size={14} weight="regular" color="#afafaf" /> Bagaimana periode penilaian berjalan
             </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {['Belum Dimulai', 'Aktif', 'Cut-off', 'Penyelesaian Validasi', 'Finalisasi', 'Arsip'].map((s, i) => (
-                <span key={s} className={`h-7 px-3 rounded-full border-2 text-[11px] font-black inline-flex items-center gap-1 ${i === 1 ? 'bg-eager text-white border-eager-dark shadow-sticker' : i === 4 ? 'bg-ink text-white border-black' : 'bg-white border-zinc-200 text-charcoal'}`}>
-                  <Flag size={12} weight={i === 1 || i === 4 ? 'fill' : 'regular'} /> {s}
-                </span>
+            <ol className="mt-3 grid gap-2.5">
+              {TAHAP_INFO.map((t, i) => (
+                <li key={t.key} className="flex gap-3">
+                  <span className={`h-7 min-w-[118px] px-3 rounded-full border-2 text-[11px] font-black inline-flex items-center gap-1 shrink-0 ${t.key === 'aktif' ? 'bg-eager text-white border-eager-dark shadow-sticker' : t.key === 'finalisasi' ? 'bg-ink text-white border-black' : 'bg-white border-zinc-200 text-charcoal'}`}>
+                    <Flag size={12} weight={t.key === 'aktif' || t.key === 'finalisasi' ? 'fill' : 'regular'} /> {i + 1}. {t.judul}
+                  </span>
+                  <span className="text-[12px] leading-5 font-medium text-pencil pt-0.5">{t.publik}</span>
+                </li>
               ))}
-            </div>
+            </ol>
             <div className="mt-3 rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 flex gap-2">
               <ArrowsLeftRight size={14} weight="regular" color="#777777" className="shrink-0 mt-0.5" />
               <p className="text-[11px] leading-5 font-bold text-pencil">
-                Setelah <b>Cut-off</b> operator tidak bisa submit; Admin selesaikan validasi → <b>Finalisasi</b> mengunci periode & bobot. Reopen final butuh alasan & tercatat audit log.
+                Selama Pengisian hingga Validasi Akhir, leaderboard berlabel <b>Hasil Sementara</b>. Setelah <b>Final</b>, skor terkunci dan berlabel <b>Hasil Final</b>. Pembukaan ulang periode final wajib beralasan & tercatat di audit log.
               </p>
             </div>
           </div>

@@ -56,6 +56,9 @@ router.patch('/periode/:id', periodController.update);
 router.delete('/periode/:id', periodController.remove);
 router.post('/periode/:id/finalisasi', periodController.finalize);
 router.post('/periode/:id/reopen', periodController.reopen);
+router.post('/periode/:id/penyelesaian-validasi', periodController.startValidation);
+router.post('/periode/:id/arsip', periodController.archive);
+router.post('/periode/:id/batal-arsip', periodController.unarchive);
 
 // Bobot
 router.get('/bobot', bobotController.list);

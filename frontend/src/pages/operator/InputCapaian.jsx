@@ -2,7 +2,8 @@ import { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { toast } from 'sonner';
-import { PlusCircle, FloppyDisk, PaperPlaneTilt, Buildings, Info, SpinnerGap, CheckCircle, WarningCircle, Stack, Rows, ArrowSquareOut, X } from 'phosphor-react';
+import { PlusCircle, FloppyDisk, PaperPlaneTilt, Buildings, Info, SpinnerGap, CheckCircle, WarningCircle, Stack, Rows, ArrowSquareOut, X, Lock } from 'phosphor-react';
+import { TAHAP_INFO } from '../../lib/periode';
 import IndikatorTabs from '../../components/operator/IndikatorTabs';
 import DraftPanel from '../../components/operator/DraftPanel';
 import CapaianRow from '../../components/operator/CapaianRow';
@@ -36,6 +37,9 @@ export default function InputCapaian() {
   const [data, setData] = useState(() => groupByIndikator([], INDIKATORS));
   // busy: 'draft' | 'submit' | null — loading state tombol aksi (anti double-submit)
   const [busy, setBusy] = useState(null);
+  // Periode di luar tahap Pengisian (cut-off/validasi/final) — input ditutup, cegah error 403 setelah klik
+  const inputTutup = ctxPeriode?.inputTerbuka === false;
+  const tahapTutup = TAHAP_INFO.find((t) => t.key === ctxPeriode?.statusEfektif);
   const [lastAction, setLastAction] = useState(null); // {type:'success'|'error'|'info', msg} untuk status inline aria-live
   const [loadingDrafts, setLoadingDrafts] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null); // baris server-draft yang akan dihapus
@@ -390,6 +394,15 @@ export default function InputCapaian() {
         </div>
       </div>
 
+      {inputTutup && (
+        <div role="status" className="rounded-[12px] bg-amber-50 border-2 border-amber-200 p-3 flex gap-2">
+          <Lock size={16} weight="fill" color="#d97706" className="shrink-0 mt-0.5" />
+          <p className="text-[12px] leading-5 font-bold text-amber-900">
+            Input ditutup — tahap {tahapTutup?.judul || 'Cut-off'}. {tahapTutup?.operator}
+          </p>
+        </div>
+      )}
+
       <IndikatorTabs
         activeKode={active}
         onChange={(kode) => {
@@ -615,8 +628,8 @@ export default function InputCapaian() {
             {!allMode && (
               <button
                 onClick={handleDraft}
-                disabled={!!busy || rows.length === 0}
-                title={rows.length === 0 ? 'Tambahkan baris terlebih dahulu' : undefined}
+                disabled={!!busy || rows.length === 0 || inputTutup}
+                title={inputTutup ? 'Input ditutup untuk periode ini' : rows.length === 0 ? 'Tambahkan baris terlebih dahulu' : undefined}
                 className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-[12px] bg-white border-2 border-zinc-200 text-charcoal font-black text-[14px] hover:border-charcoal hover:bg-zinc-50 disabled:opacity-60 disabled:pointer-events-none transition"
               >
                 {busy === 'draft' ? <SpinnerGap size={16} weight="bold" className="animate-spin" /> : <FloppyDisk size={16} weight="regular" />}
@@ -626,8 +639,8 @@ export default function InputCapaian() {
             {!allMode && (
               <button
                 onClick={handleSubmit}
-                disabled={!!busy || rows.length === 0}
-                title={rows.length === 0 ? 'Tambahkan baris terlebih dahulu' : undefined}
+                disabled={!!busy || rows.length === 0 || inputTutup}
+                title={inputTutup ? 'Input ditutup untuk periode ini' : rows.length === 0 ? 'Tambahkan baris terlebih dahulu' : undefined}
                 className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-[12px] bg-eager border-2 border-eager-dark text-white font-black text-[14px] shadow-sticker hover:brightness-[1.03] active:translate-y-[2px] active:shadow-none disabled:opacity-60 disabled:pointer-events-none disabled:shadow-none transition"
               >
                 {busy === 'submit' ? <SpinnerGap size={16} weight="fill" color="white" className="animate-spin" /> : <PaperPlaneTilt size={16} weight="fill" color="white" />}

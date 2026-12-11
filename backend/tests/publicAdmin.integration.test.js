@@ -13,6 +13,7 @@ import * as periodService from '../src/services/periodService.js';
 import * as bobotService from '../src/services/bobotService.js';
 import * as accountService from '../src/services/accountService.js';
 import * as exportService from '../src/services/exportService.js';
+import * as validationService from '../src/services/validationService.js';
 import { calculateSkorMadrasah } from '../src/services/scoringService.js';
 import * as auditLogController from '../src/controllers/admin/auditLogController.js';
 import { dbGate } from './helpers/dbGate.js';
@@ -142,7 +143,8 @@ describe.skipIf(!dbGate())('Publik & Admin (PUBADM)', () => {
     );
     expect(created.namaPeriode).toBe('2100/2101');
     expect(created.tahunCapaian).toBe(2100);
-    const patched = await periodService.updatePeriode(created.id, { status: 'aktif' }, { userId: ctx.admin.id, ip });
+    // field status diabaikan PATCH — transisi status hanya lewat endpoint aksi lifecycle
+    const patched = await periodService.updatePeriode(created.id, { status: 'arsip' }, { userId: ctx.admin.id, ip });
     // updatePeriode return statusEfektif (deriveStatus dari tanggal), bukan raw DB —
     // window 2100 = masa depan → 'belum_dimulai' (konsisten kontrak app, cf. periodService:147)
     expect(patched.status).toBe('belum_dimulai');
@@ -151,6 +153,8 @@ describe.skipIf(!dbGate())('Publik & Admin (PUBADM)', () => {
   });
 
   it('Finalisasi lock — submission & bobot terkunci (423)', async () => {
+    // fixture 2099 = belum dimulai → finalisasi butuh tahap validasi dulu
+    await prisma.periodePenilaian.update({ where: { id: ctx.periode.id }, data: { status: 'penyelesaian_validasi' } });
     const fin = await periodService.finalizePeriode(ctx.periode.id, { userId: ctx.admin.id, ip });
     expect(fin.status).toBe('finalisasi');
     const locked = await prisma.bobotIndikator.findMany({ where: { periodeId: ctx.periode.id } });
@@ -170,7 +174,7 @@ describe.skipIf(!dbGate())('Publik & Admin (PUBADM)', () => {
       periodService.reopenPeriode(ctx.periode.id, { alasan: '', userId: ctx.admin.id, ip }),
     ).rejects.toMatchObject({ status: 400 });
     const reopened = await periodService.reopenPeriode(ctx.periode.id, { alasan: 'Koreksi nilai', userId: ctx.admin.id, ip });
-    expect(reopened.status).toBe('aktif');
+    expect(reopened.status).toBe('penyelesaian_validasi');
     const audit = await prisma.auditLog.findFirst({ where: { action: 'reopen_period', entityId: String(ctx.periode.id) } });
     expect(audit?.alasan).toBe('Koreksi nilai');
     const unlocked = await prisma.bobotIndikator.findMany({ where: { periodeId: ctx.periode.id } });
@@ -411,5 +415,82 @@ describe.skipIf(!dbGate())('Publik & Admin (PUBADM)', () => {
     await auditLogController.list(req, res);
     expect(res.body.total).toBeGreaterThanOrEqual(1);
     expect(res.body.data.length).toBeLessThanOrEqual(2);
+  });
+
+  describe('Lifecycle periode (2026-12-10)', () => {
+    const setStatus = (status) => prisma.periodePenilaian.update({ where: { id: ctx.periode.id }, data: { status } });
+    const mkItem = (status) => prisma.submissionItem.create({
+      data: { madrasahId: ctx.madrasah.id, indikatorId: ctx.diklat.id, periodeId: ctx.periode.id, createdById: ctx.operator.id, namaKegiatan: `LC ${status}`, status },
+    });
+
+    it('finalisasi & mulai validasi ditolak sebelum cut-off (400 INVALID_TRANSITION)', async () => {
+      await setStatus('aktif'); // tanggal 2099 → efektif belum_dimulai
+      await expect(periodService.finalizePeriode(ctx.periode.id, { userId: ctx.admin.id, ip }))
+        .rejects.toMatchObject({ status: 400, code: 'INVALID_TRANSITION' });
+      await expect(periodService.startPenyelesaianValidasi(ctx.periode.id, { userId: ctx.admin.id, ip }))
+        .rejects.toMatchObject({ status: 400, code: 'INVALID_TRANSITION' });
+    });
+
+    it('finalisasi ditolak bila masih ada submission menunggu (409)', async () => {
+      await setStatus('penyelesaian_validasi');
+      const pending = await mkItem('menunggu');
+      try {
+        await expect(periodService.finalizePeriode(ctx.periode.id, { userId: ctx.admin.id, ip }))
+          .rejects.toMatchObject({ status: 409, code: 'PENDING_VALIDATION' });
+      } finally {
+        await prisma.submissionItem.delete({ where: { id: pending.id } });
+      }
+    });
+
+    it('validasi terkunci setelah finalisasi (423 PERIOD_LOCKED)', async () => {
+      await setStatus('finalisasi');
+      const pending = await mkItem('menunggu');
+      try {
+        await expect(validationService.approveSubmission({ id: pending.id, adminId: ctx.admin.id, ip }))
+          .rejects.toMatchObject({ status: 423, code: 'PERIOD_LOCKED' });
+        await expect(validationService.revokeSubmission({ id: ctx.item.id, adminId: ctx.admin.id, alasan: 'x', ip }))
+          .rejects.toMatchObject({ status: 423, code: 'PERIOD_LOCKED' });
+      } finally {
+        await prisma.submissionItem.delete({ where: { id: pending.id } });
+        await setStatus('penyelesaian_validasi');
+      }
+    });
+
+    it('alur finalisasi → arsip → batal arsip + audit; reopen arsip harus batal arsip dulu', async () => {
+      await setStatus('penyelesaian_validasi');
+      await periodService.finalizePeriode(ctx.periode.id, { userId: ctx.admin.id, ip });
+      const arsip = await periodService.archivePeriode(ctx.periode.id, { userId: ctx.admin.id, ip });
+      expect(arsip.status).toBe('arsip');
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'archive_period', entityId: String(ctx.periode.id) } });
+      expect(audit).toBeTruthy();
+      await expect(periodService.reopenPeriode(ctx.periode.id, { alasan: 'coba', userId: ctx.admin.id, ip }))
+        .rejects.toMatchObject({ status: 400 });
+      await expect(periodService.archivePeriode(ctx.periode.id, { userId: ctx.admin.id, ip }))
+        .rejects.toMatchObject({ status: 400, code: 'INVALID_TRANSITION' });
+
+      const batal = await periodService.unarchivePeriode(ctx.periode.id, { userId: ctx.admin.id, ip });
+      expect(batal.status).toBe('finalisasi');
+      const auditBatal = await prisma.auditLog.findFirst({ where: { action: 'unarchive_period', entityId: String(ctx.periode.id) } });
+      expect(auditBatal).toBeTruthy();
+      await expect(periodService.unarchivePeriode(ctx.periode.id, { userId: ctx.admin.id, ip }))
+        .rejects.toMatchObject({ status: 400, code: 'INVALID_TRANSITION' });
+      const reopened = await periodService.reopenPeriode(ctx.periode.id, { alasan: 'koreksi arsip', userId: ctx.admin.id, ip });
+      expect(reopened.status).toBe('penyelesaian_validasi');
+      await setStatus('aktif');
+      await prisma.bobotIndikator.updateMany({ where: { periodeId: ctx.periode.id }, data: { terkunci: false } });
+    });
+
+    it('hapus ditolak bila periode punya submission (409), periode kosong boleh dihapus', async () => {
+      await expect(periodService.deletePeriode(ctx.periode.id, { userId: ctx.admin.id, ip }))
+        .rejects.toMatchObject({ status: 409, code: 'PERIOD_HAS_DATA' });
+      const stale = await prisma.periodePenilaian.findFirst({ where: { namaPeriode: '2102/2103' } });
+      if (stale) await prisma.periodePenilaian.delete({ where: { id: stale.id } });
+      const kosong = await periodService.createPeriode(
+        { namaPeriode: '2102/2103', tanggalMulai: '2102-01-01', tanggalCutoff: '2102-12-31' },
+        { userId: ctx.admin.id, ip },
+      );
+      const del = await periodService.deletePeriode(kosong.id, { userId: ctx.admin.id, ip });
+      expect(del.deletedCounts.submissions).toBe(0);
+    });
   });
 });

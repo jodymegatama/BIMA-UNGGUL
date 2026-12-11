@@ -112,4 +112,46 @@ export function countdownText(iso, now = new Date()) {
   return days != null ? `${days} hari lagi` : null;
 }
 
-export default { deriveStatusClient, daysUntilCutoff, formatTanggal, urgency, countdownText, STATUS_HISTORI_PERIODE, STATUS_LABEL };
+/**
+ * Tahap lifecycle periode untuk PeriodeTimeline & halaman Tentang — satu sumber teks
+ * penjelasan per audiens. Urutan = urutan tahap (belum_dimulai tidak termasuk stepper).
+ */
+export const TAHAP_INFO = [
+  {
+    key: 'aktif', judul: 'Pengisian',
+    operator: 'Isi & kirim capaian sebelum cut-off. Draft tidak dihitung skor.',
+    publik: 'Madrasah sedang mengisi capaian. Skor bergerak — hanya capaian yang sudah divalidasi yang dihitung.',
+  },
+  {
+    key: 'cutoff', judul: 'Cut-off',
+    operator: 'Input ditutup. Pengawas & admin memvalidasi capaian yang sudah dikirim.',
+    publik: 'Pengisian ditutup. Skor masih sementara selama validasi berjalan.',
+  },
+  {
+    key: 'penyelesaian_validasi', judul: 'Validasi Akhir',
+    operator: 'Input tetap ditutup. Antrean validasi dituntaskan sebelum hasil difinalisasi.',
+    publik: 'Validasi akhir sedang dituntaskan. Skor masih sementara.',
+  },
+  {
+    key: 'finalisasi', judul: 'Final',
+    operator: 'Hasil resmi dan terkunci. Skor & peringkat tidak berubah lagi.',
+    publik: 'Hasil resmi. Skor & peringkat sudah terkunci.',
+  },
+  {
+    key: 'arsip', judul: 'Arsip',
+    operator: 'Periode lampau, dipindah ke arsip.',
+    publik: 'Periode lampau. Hasil resmi tetap bisa dilihat lewat menu Arsip.',
+  },
+];
+
+/** Index tahap di TAHAP_INFO (-1 = belum dimulai / tidak diketahui). */
+export function tahapIndex(status) {
+  return TAHAP_INFO.findIndex((t) => t.key === status);
+}
+
+/** true bila skor periode sudah resmi (final/arsip) — untuk badge "Hasil Final" vs "Hasil Sementara". */
+export function isHasilFinal(status) {
+  return status === 'finalisasi' || status === 'arsip';
+}
+
+export default { deriveStatusClient, daysUntilCutoff, formatTanggal, urgency, countdownText, STATUS_HISTORI_PERIODE, STATUS_LABEL, TAHAP_INFO, tahapIndex, isHasilFinal };

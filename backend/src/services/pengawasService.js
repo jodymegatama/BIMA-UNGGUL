@@ -6,7 +6,7 @@
  */
 import { prisma } from '../db/prisma.js';
 import { HttpError } from '../utils/httpError.js';
-import { resolveAktifPeriode } from './periodService.js';
+import { resolvePeriodeTerkini } from './periodService.js';
 import { calculateRanking, calculateSkorMadrasah } from './scoringService.js';
 
 const STATUSES = ['draft', 'menunggu', 'disetujui', 'ditolak'];
@@ -20,7 +20,7 @@ async function resolvePeriode(periodeId) {
     if (!p) throw new HttpError(404, 'PERIODE_NOT_FOUND', 'Periode tidak ditemukan');
     return p;
   }
-  return resolveAktifPeriode();
+  return resolvePeriodeTerkini();
 }
 
 /** Status akun operator madrasah: belum_ada | belum_login (password awal belum diganti) | nonaktif | aktif */
@@ -42,7 +42,7 @@ async function binaanIds(pengawasId) {
 
 // ---------- GET /api/pengawas/dashboard ----------
 export async function getDashboard(pengawasId) {
-  const periode = await resolveAktifPeriode();
+  const periode = await resolvePeriodeTerkini();
   const ids = await binaanIds(pengawasId);
   const itemWhere = { madrasahId: { in: ids }, deletedAt: null, ...(periode ? { periodeId: periode.id } : {}) };
 

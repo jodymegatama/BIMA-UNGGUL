@@ -33,7 +33,10 @@ export function useRevealOnScroll(containerRef, selector = '.reveal, .stagger', 
           }
         });
       },
-      { threshold }
+      // threshold rasio tidak pernah tercapai untuk elemen lebih tinggi dari ~6x viewport
+      // (mis. tabel leaderboard 300+ baris) → opacity:0 permanen. Pakai margin bawah:
+      // reveal saat tepi atas elemen masuk {threshold} di atas dasar viewport.
+      { threshold: 0, rootMargin: `0px 0px -${threshold * 100}% 0px` }
     );
 
     const scan = () => {
