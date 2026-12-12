@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @config "../tailwind.config.js";
+@custom-variant dark (&:where(.dark, .dark *)); /* varian dark: ikut class .dark di <html> (useTheme) */
 
 /* Design tokens — sinkron dengan _backup/index.html :root */
 :root {
