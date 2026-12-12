@@ -125,6 +125,38 @@ export function previewSkorItem(item, approved, bobots) {
   return { delta: round2(sesudah - sebelum), sebelum, sesudah, aturan: describeBobot(item, bobot), tanpaBobot: !bobot };
 }
 
+/** Aturan bobot tingkat indikator (bukan per item) — untuk tooltip/strip simulasi. */
+export function aturanIndikator(tipe, bobot) {
+  if (!bobot) return null;
+  if (tipe === 'per_capaian') return `${bobot.nilaiBobot ?? 0} poin per capaian`;
+  if (tipe === 'per_tingkat_wilayah') return Object.entries(bobot.bobotTingkatWilayah || {}).map(([k, v]) => `${k} ${v}`).join(' • ') + ' poin';
+  if (tipe === 'per_jenjang') return Object.entries(bobot.bobotJenjang || {}).map(([k, v]) => `${k.toUpperCase()} ${v}`).join(' • ') + ' poin × jumlah lulusan';
+  if (tipe === 'persentase') return `Persentase × ${bobot.nilaiBobot ?? 0}`;
+  return null;
+}
+
+/**
+ * Simulasi skor madrasah+periode: skor sekarang (Disetujui) vs potensi (Disetujui + Menunggu [+ Draft]).
+ * Dihitung dua kali dengan computeSkorBreakdown (rumus persentase tidak aditif → jangan menjumlah delta per baris).
+ * @param {Array} items - SubmissionItem (include indikator) semua status, madrasah+periode yang sama
+ * @param {Array} bobots - BobotIndikator periode
+ * @param {Array} indikators - semua Indikator (id, slug, tipeFormula)
+ * @param {{sertakanDraft?: boolean}} opts - false bila periode tak lagi menerima draf (hanya Menunggu)
+ */
+export function simulasiSkor(items, bobots, indikators, { sertakanDraft = true } = {}) {
+  if (!bobots.length) return { tanpaBobot: true, total: null, indikator: {} };
+  const potensiStatus = new Set(['disetujui', 'menunggu', ...(sertakanDraft ? ['draft'] : [])]);
+  const sekarang = computeSkorBreakdown(items.filter((i) => i.status === 'disetujui'), bobots);
+  const potensi = computeSkorBreakdown(items.filter((i) => potensiStatus.has(i.status)), bobots);
+  const indikator = {};
+  for (const ind of indikators) {
+    const bobot = bobots.find((b) => b.indikatorId === ind.id);
+    if (!bobot) continue;
+    indikator[ind.slug] = { sekarang: round2(sekarang.breakdown[ind.slug] || 0), potensi: round2(potensi.breakdown[ind.slug] || 0), aturan: aturanIndikator(ind.tipeFormula, bobot) };
+  }
+  return { tanpaBobot: false, total: { sekarang: round2(sekarang.totalScore), potensi: round2(potensi.totalScore) }, indikator };
+}
+
 /**
  * Tempelkan `skorPreview` ke setiap baris antrean (batch: 2 query untuk seluruh halaman).
  * @param {Array} rows - SubmissionItem + indikator (tipeFormula, slug)
@@ -267,6 +299,7 @@ export async function calculateRankingAllGroups(periodeId) {
 }
 
 export default {
+  simulasiSkor,
   calculateSkorMadrasah,
   calculateRanking,
   calculateRankingAllGroups,

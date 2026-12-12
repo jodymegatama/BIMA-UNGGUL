@@ -245,7 +245,7 @@ export default function OperatorDashboard() {
             <PlusCircle size={18} weight="bold" color="white" /> Input Capaian Baru
           </Link>
           <Link
-            to="/operator/riwayat"
+            to="/operator/input"
             className="mt-2 inline-flex items-center justify-center gap-2 h-10 rounded-[12px] bg-white border-2 border-zinc-200 text-charcoal font-black text-[13px] hover:border-charcoal"
           >
             Lihat Riwayat <ArrowRight size={14} weight="bold" />
@@ -296,7 +296,7 @@ export default function OperatorDashboard() {
           <span className="text-[11px] font-bold text-faded inline-flex items-center gap-1">
             <Buildings size={12} weight="regular" color="#afafaf" /> {madrasahNama}
           </span>
-          <Link to="/operator/riwayat" className="text-[11px] font-black text-spark hover:underline">
+          <Link to="/operator/input" className="text-[11px] font-black text-spark hover:underline">
             Lihat semua →
           </Link>
         </div>

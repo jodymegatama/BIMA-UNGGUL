@@ -105,7 +105,7 @@ const STEPS = [
   {
     icon: PaperPlaneTilt,
     title: 'Kirim & validasi Admin',
-    link: { to: '/operator/riwayat', label: 'Pantau status di Riwayat' },
+    link: { to: '/operator/input', label: 'Pantau status di Input Capaian' },
     body: (
       <>
         <p>
@@ -113,7 +113,8 @@ const STEPS = [
         </p>
         <ul className="mt-2 space-y-1 list-disc pl-5">
           <li><b>Disetujui</b> — skor langsung masuk perhitungan ranking.</li>
-          <li><b>Ditolak</b> — Admin wajib memberi alasan. Buka halaman <b>Riwayat</b>, edit baris tersebut, lalu <b>Simpan &amp; Kirim Ulang</b> (ID baris tetap sama).</li>
+          <li><b>Simulasi skor</b> — halaman Input Capaian menampilkan skor saat ini dan perkiraan skor bila capaian Menunggu dan Draft disetujui (juga per indikator dan di jendela detail/tambah). Ini hanya estimasi; capaian Ditolak tidak dihitung.</li>
+          <li><b>Ditolak</b> — Admin wajib memberi alasan. Buka halaman <b>Input Capaian</b>, klik ikon pensil pada baris tersebut, lalu <b>Simpan &amp; Kirim Ulang</b> (ID baris tetap sama).</li>
         </ul>
       </>
     ),
@@ -128,7 +129,7 @@ const STEPS = [
           Dashboard Operator menampilkan <b>skor dan ranking real-time</b> sesuai kelompok madrasah. Papan peringkat publik bisa dilihat semua orang di halaman <Link to="/leaderboard" className="font-black text-spark hover:underline">Leaderboard</Link>.
         </p>
         <p className="mt-2">
-          Ada data <b>Disetujui</b> yang keliru? Ajukan penghapusan lewat halaman <Link to="/operator/hapus-data" className="font-black text-spark hover:underline">Hapus Data</Link> — menunggu persetujuan Admin, dan skor dihitung ulang otomatis.
+          Ada data <b>Disetujui</b> yang keliru? Ajukan penghapusan lewat ikon tempat sampah di baris capaian pada halaman <Link to="/operator/input" className="font-black text-spark hover:underline">Input Capaian</Link> — menunggu persetujuan Admin, dan skor dihitung ulang otomatis.
         </p>
       </>
     ),
@@ -139,7 +140,7 @@ const STATUS_LEGEND = [
   { status: 'Draft', desc: 'Tersimpan tapi belum dikirim. Tidak masuk skor dan masih bisa diedit/dihapus sendiri kapan saja.' },
   { status: 'Menunggu', desc: 'Sudah dikirim dan masuk antrian validasi Admin. Belum bisa diedit sampai ada keputusan.' },
   { status: 'Disetujui', desc: 'Tervalidasi Admin — masuk perhitungan skor & ranking. Hanya bisa dihapus melalui permintaan hapus yang disetujui Admin.' },
-  { status: 'Ditolak', desc: 'Ditolak Admin dengan alasan yang wajib dicantumkan. Perbaiki datanya di halaman Riwayat, lalu kirim ulang.' },
+  { status: 'Ditolak', desc: 'Ditolak Admin dengan alasan yang wajib dicantumkan. Perbaiki datanya di halaman Input Capaian, lalu kirim ulang.' },
 ];
 
 const FAQS = [
@@ -149,7 +150,7 @@ const FAQS = [
   },
   {
     q: 'Bukti saya ditolak, biasanya kenapa?',
-    a: 'Penyebab paling umum: link belum publik (belum "Anyone with the link"), bukti bukan dari tahun berjalan, isi bukti tidak sesuai indikator, atau file tidak bisa dibuka Admin. Perbaiki lalu kirim ulang dari halaman Riwayat — ID baris tetap sama.',
+    a: 'Penyebab paling umum: link belum publik (belum "Anyone with the link"), bukti bukan dari tahun berjalan, isi bukti tidak sesuai indikator, atau file tidak bisa dibuka Admin. Perbaiki lalu kirim ulang dari halaman Input Capaian — ID baris tetap sama.',
   },
   {
     q: 'Apakah skor saya bisa turun setelah Disetujui?',

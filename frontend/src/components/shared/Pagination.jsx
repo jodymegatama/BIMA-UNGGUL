@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 export const PAGE_SIZE = 20;
+export const OPERATOR_PAGE_SIZE = 15; // tabel di zona operator
 
 const BTN = 'h-7 min-w-[28px] px-2.5 rounded-full border-2 text-[11px] font-black transition active:translate-y-[1px] disabled:opacity-50 disabled:active:translate-y-0';
 const IDLE = 'border-zinc-200 bg-white text-charcoal hover:border-charcoal disabled:hover:border-zinc-200';
