@@ -1,11 +1,12 @@
 import { kelompokLabel } from '../../constants/indikator';
 import { NavLink, useNavigate } from 'react-router-dom';
 import SidebarProfileCard from '../shared/SidebarProfileCard';
-import { SquaresFour, PlusCircle, UserCircle, SignOut, Trophy, Buildings, BookOpen } from 'phosphor-react';
+import { SquaresFour, PlusCircle, ClockCounterClockwise, UserCircle, SignOut, Trophy, Buildings, BookOpen } from 'phosphor-react';
 
 const menu = [
   { to: '/operator', label: 'Dashboard', icon: SquaresFour, end: true },
   { to: '/operator/input', label: 'Input Capaian', icon: PlusCircle },
+  { to: '/operator/arsip', label: 'Arsip Periode', icon: ClockCounterClockwise },
   { to: '/operator/profil', label: 'Profil Madrasah', icon: Buildings },
   { to: '/operator/akun', label: 'Akun Saya', icon: UserCircle },
   { to: '/operator/panduan', label: 'Panduan', icon: BookOpen },

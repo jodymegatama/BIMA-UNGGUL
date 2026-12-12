@@ -45,6 +45,16 @@ describe('IndikatorTabs — badge draft', () => {
     expect(onChange).toHaveBeenCalledWith('organisasi');
   });
 
+  it('chip Semua memanggil onChange(null) dan aktif saat activeKode null', () => {
+    const onChange = vi.fn();
+    render(<IndikatorTabs showAll allCount={7} activeKode={null} onChange={onChange} indikatorList={LIST} />);
+    const semua = screen.getByRole('button', { name: /Semua/ });
+    expect(semua).toHaveAttribute('aria-pressed', 'true');
+    expect(semua).toHaveTextContent('7');
+    fireEvent.pointerDown(semua, { pointerType: 'mouse' });
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
   it('onChange tetap terpanggil saat tab diklik (fallback tanpa pointerType)', () => {
     const onChange = vi.fn();
     render(<IndikatorTabs activeKode="diklat" onChange={onChange} indikatorList={LIST} />);

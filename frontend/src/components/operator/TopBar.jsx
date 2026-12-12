@@ -11,7 +11,7 @@ import { useOperator } from '../../context/OperatorContext';
 const titleMap = {
   '/operator': 'Dashboard',
   '/operator/input': 'Input Capaian',
-  '/operator/riwayat': 'Riwayat Submission',
+  '/operator/arsip': 'Arsip Periode',
   '/operator/profil': 'Profil Madrasah',
   '/operator/akun': 'Akun Saya',
   '/operator/panduan': 'Panduan Pengisian',

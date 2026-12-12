@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import ProtectedRoute from './components/ProtectedRoute';
 import PublicLayout from './components/public/PublicLayout';
 import OperatorLayout from './components/operator/OperatorLayout';
@@ -38,9 +38,8 @@ const GantiPassword = lazy(() => import('./pages/auth/GantiPassword'));
 // Zona Operator
 const OperatorDashboard = lazy(() => import('./pages/operator/Dashboard'));
 const InputCapaian = lazy(() => import('./pages/operator/InputCapaian'));
-const RiwayatSubmission = lazy(() => import('./pages/operator/RiwayatSubmission'));
+const ArsipPeriode = lazy(() => import('./pages/operator/ArsipPeriode'));
 const ProfilMadrasah = lazy(() => import('./pages/operator/ProfilMadrasah'));
-const HapusData = lazy(() => import('./pages/operator/HapusData'));
 const OperatorNotifikasi = lazy(() => import('./pages/operator/Notifikasi'));
 const Panduan = lazy(() => import('./pages/operator/Panduan'));
 const AkunSaya = lazy(() => import('./pages/operator/AkunSaya'));
@@ -84,8 +83,9 @@ function AppRoutes() {
       <Route path="/operator" element={<ProtectedRoute role="operator"><OperatorLayout /></ProtectedRoute>}>
         <Route index element={<Zone><OperatorDashboard /></Zone>} />
         <Route path="input" element={<Zone><InputCapaian /></Zone>} />
-        <Route path="riwayat" element={<Zone><RiwayatSubmission /></Zone>} />
-        <Route path="hapus-data" element={<Zone><HapusData /></Zone>} />
+        <Route path="arsip" element={<Zone><ArsipPeriode /></Zone>} />
+        <Route path="riwayat" element={<Navigate to="/operator/input" replace />} />
+        <Route path="hapus-data" element={<Navigate to="/operator/input" replace />} />
         <Route path="profil" element={<Zone><ProfilMadrasah /></Zone>} />
         <Route path="akun" element={<Zone><AkunSaya /></Zone>} />
         <Route path="notifikasi" element={<Zone><OperatorNotifikasi /></Zone>} />

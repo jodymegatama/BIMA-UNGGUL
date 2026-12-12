@@ -95,7 +95,7 @@ export async function apiGet(path, opts = {}) {
  * @param {string} path
  * @param {object} opts { method, body (object|string), headers, auth=true, ...fetchOpts }
  */
-export async function apiFetch(path, { method = 'GET', body, headers = {}, auth = true, ...rest } = {}) {
+export async function apiFetch(path, { method = 'GET', body, headers = {}, auth = true, as, ...rest } = {}) {
   const doFetch = (token) => {
     const finalHeaders = { 'Content-Type': 'application/json', ...headers };
     if (auth && token) finalHeaders.Authorization = `Bearer ${token}`;
@@ -117,6 +117,7 @@ export async function apiFetch(path, { method = 'GET', body, headers = {}, auth 
     res = await doFetch(newToken);
   }
 
+  if (as === 'blob' && res.ok) return res.blob(); // unduhan file (xlsx/pdf)
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || data.message || `Request failed ${res.status}`);

@@ -1,396 +1,242 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
 import { toast } from 'sonner';
-import { PlusCircle, FloppyDisk, PaperPlaneTilt, Buildings, Info, SpinnerGap, CheckCircle, WarningCircle, Stack, Rows, ArrowSquareOut, X, Lock } from 'phosphor-react';
-import { TAHAP_INFO } from '../../lib/periode';
+import { Plus, CaretDown, PaperPlaneTilt, Buildings, Info, SpinnerGap, Stack, Lock, MagnifyingGlass, WarningCircle, FileText, Clock, CheckCircle, XCircle, ArrowClockwise } from 'phosphor-react';
+import { TAHAP_INFO, isHasilFinal } from '../../lib/periode';
 import IndikatorTabs from '../../components/operator/IndikatorTabs';
-import DraftPanel from '../../components/operator/DraftPanel';
-import CapaianRow from '../../components/operator/CapaianRow';
+import CapaianTable from '../../components/operator/CapaianTable';
+import CapaianFormModal from '../../components/operator/CapaianFormModal';
+import CapaianDetailModal from '../../components/operator/CapaianDetailModal';
+import KirimConfirmModal from '../../components/operator/KirimConfirmModal';
 import DeleteDraftModal from '../../components/operator/DeleteDraftModal';
-import PeriodeCutoffChip from '../../components/operator/PeriodeCutoffChip';
-import { INDIKATORS, emptyRowFor, validateRow, buildPayload } from '../../constants/indikator';
+import DeleteRequestModal from '../../components/operator/DeleteRequestModal';
+import CutoffCard from '../../components/operator/CutoffCard';
+import SkorCard from '../../components/operator/SkorCard';
+import Pagination, { useClientPage, OPERATOR_PAGE_SIZE } from '../../components/shared/Pagination';
+import { INDIKATORS, validateRow, buildPayload } from '../../constants/indikator';
 import { apiFetch } from '../../lib/api';
+import { normalizeCapaianRows, isEditable } from '../../lib/capaianRows';
 import { useOperator } from '../../context/OperatorContext';
-import { collectServerDrafts, groupDraftsByKode } from '../../lib/allDrafts';
 import { sharedFlight, getKey } from '../../lib/singleFlight';
 
-function groupByIndikator(list, indikatorList) {
-  const map = {};
-  indikatorList.forEach((ind) => (map[ind.kode] = []));
-  list.forEach((r, idx) => {
-    const kode = r.indikatorKode || r.indikator?.slug || 'diklat';
-    if (!map[kode]) map[kode] = [];
-    map[kode].push({ ...r, _idx: idx + 1, _error: {} });
-  });
-  // TANPA auto-placeholder — default halaman: grid baris kosong, muncul setelah "Tambah Baris Baru"
-  return map;
-}
+const STATUS_CARDS = [
+  { status: 'Draft', label: 'Draft', hint: 'Belum dikirim', Icon: FileText, text: 'text-pencil', tile: 'bg-zinc-100 text-pencil', on: 'border-zinc-400 ring-zinc-200' },
+  { status: 'Menunggu', label: 'Menunggu validasi', hint: 'Sedang ditinjau validator', Icon: Clock, text: 'text-spark-dark', tile: 'bg-sky-50 text-spark-dark', on: 'border-sky-300 ring-sky-100' },
+  { status: 'Ditolak', label: 'Ditolak', hint: 'Perlu diperbaiki', Icon: XCircle, text: 'text-red-700', tile: 'bg-red-50 text-red-600', on: 'border-red-300 ring-red-100' },
+  { status: 'Disetujui', label: 'Disetujui', hint: 'Masuk skor', Icon: CheckCircle, text: 'text-eager-dark', tile: 'bg-story text-eager-dark', on: 'border-[#b8eb8a] ring-story' },
+];
+const HAPUS_DIMINTA = 'Hapus diminta'; // filter virtual: baris dengan permintaan hapus menunggu
+const STATUS_OPTIONS = ['Draft', 'Menunggu', 'Ditolak', 'Disetujui', HAPUS_DIMINTA];
 
+const shortFor = (kode, fallback) => INDIKATORS.find((i) => i.kode === kode)?.short || fallback;
+
+/** Pesan ramah untuk error tulis (cutoff → kalimat jelas). */
+const writeErrorMsg = (e, fallback) => (e?.status === 403 && /cutoff|periode/i.test(e.message || '') ? 'Periode penilaian sudah berakhir — data tidak bisa diubah.' : (e?.message || fallback));
+
+/**
+ * Input Capaian — tabel CRUD seluruh baris capaian periode aktif (semua status) + modal.
+ * Setiap aksi langsung ke server; baris tetap terlihat dengan status terbarunya.
+ */
 export default function InputCapaian() {
   const { madrasah, periode: ctxPeriode } = useOperator();
   const madrasahNama = madrasah?.nama || '-';
   const [searchParams, setSearchParams] = useSearchParams();
   const [periodeNama, setPeriodeNama] = useState('—');
   const [indikators, setIndikators] = useState(INDIKATORS);
-  const [active, setActive] = useState('diklat');
-  const [data, setData] = useState(() => groupByIndikator([], INDIKATORS));
-  // busy: 'draft' | 'submit' | null — loading state tombol aksi (anti double-submit)
-  const [busy, setBusy] = useState(null);
-  // Periode di luar tahap Pengisian (cut-off/validasi/final) — input ditutup, cegah error 403 setelah klik
+  const [rows, setRows] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [skor, setSkor] = useState(null); // simulasi skor (gagal → null, kartu/chip simulasi tersembunyi)
+  const [loadError, setLoadError] = useState('');
+  const [statusFilter, setStatusFilter] = useState(null);
+  const [q, setQ] = useState('');
+  const [selected, setSelected] = useState(() => new Set());
+
+  // Modal state
+  const [form, setForm] = useState({ open: false, row: null, key: 0 });
+  const [detailRow, setDetailRow] = useState(null);
+  const [kirimRows, setKirimRows] = useState(null);
+  const [kirimBusy, setKirimBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [hapusTarget, setHapusTarget] = useState(null);
+  // Periode di luar tahap Pengisian (cut-off/validasi/final) — input ditutup, cegah 403 setelah klik
   const inputTutup = ctxPeriode?.inputTerbuka === false;
   const tahapTutup = TAHAP_INFO.find((t) => t.key === ctxPeriode?.statusEfektif);
-  const [lastAction, setLastAction] = useState(null); // {type:'success'|'error'|'info', msg} untuk status inline aria-live
-  const [loadingDrafts, setLoadingDrafts] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState(null); // baris server-draft yang akan dihapus
-  const [deleting, setDeleting] = useState(false);
-  const [panelOpen, setPanelOpen] = useState(true); // visibilitas panel Draft Tersimpan (toast aksi)
-  const [allMode, setAllMode] = useState(false); // mode "Lanjutkan semua draft" — grid tergrup lintas indikator
 
-  // Dedup in-flight: panggilan beruntun (StrictMode double-effect, remount cepat,
-  // refresh pasca-simpan) memakai promise yang sama — cegah fetch ganda + render storm
-  // yang bisa menelan klik tab/tombol di antara pointerdown dan click.
-  const loadDraftsInFlight = useRef(null);
+  // Filter indikator dari ?tab= (null = Semua)
+  const tabParam = searchParams.get('tab');
+  const activeKode = indikators.some((i) => i.kode === tabParam) ? tabParam : null;
+  const activeInd = indikators.find((i) => i.kode === activeKode);
 
-  /** Muat draft periode aktif (backend sudah filter periode; status=draft) → merge ke form. Return daftar draft. */
-  async function loadDrafts() {
-    if (loadDraftsInFlight.current) return loadDraftsInFlight.current;
-    loadDraftsInFlight.current = (async () => {
+  // State hanya di-set setelah await — aman dipanggil dari effect (loading awal = true).
+  const loadRows = useCallback(async () => {
     try {
-      setLoadingDrafts(true);
-      const resD = await apiFetch('/api/operator/submission-item?status=draft', { auth: true });
-      const arr = Array.isArray(resD) ? resD : (resD?.data || []);
-      if (!arr.length) return [];
-      setData((prev) => {
-        const next = { ...prev };
-        arr.forEach((r0) => {
-          const kode = r0.indikator?.slug || 'diklat';
-          if (!next[kode]) next[kode] = [];
-          if (next[kode].some((x) => String(x.id) === String(r0.id))) return;
-          next[kode].push({
-            id: r0.id,
-            indikatorKode: kode,
-            indikatorNama: r0.indikator?.nama,
-            namaKegiatan: r0.namaKegiatan || '',
-            institusi: r0.institusi || '',
-            namaPeserta: r0.namaPeserta || '',
-            statusPegawai: r0.statusPegawai || '',
-            tingkatWilayah: r0.tingkatWilayah || '',
-            jenjangPendidikan: r0.jenjangPendidikan || '',
-            jumlah: r0.jumlah ?? '',
-            pembilang: r0.pembilang ?? '',
-            penyebut: r0.penyebut ?? '',
-            linkBukti: r0.linkBukti || '',
-            catatan: r0.catatan || '',
-            updatedAt: r0.updatedAt || null,
-            status: 'Draft',
-            _error: {},
-          });
-        });
-        Object.keys(next).forEach((k) => { next[k] = next[k].map((r, i) => ({ ...r, _idx: i + 1 })); });
-        return next;
-      });
-      return arr;
-    } catch {
-      // draft gagal dimuat → halaman tetap bisa dipakai untuk input baru
-      return [];
-    } finally {
-      setLoadingDrafts(false);
-      loadDraftsInFlight.current = null;
+      const res = await apiFetch('/api/operator/submission-item', { auth: true });
+      setLoadError('');
+      if (res?.periode?.namaPeriode) setPeriodeNama(res.periode.namaPeriode);
+      const list = normalizeCapaianRows(res);
+      setRows(list);
+      // buang pilihan yang sudah tidak bisa dikirim (status berubah / terhapus)
+      setSelected((prev) => new Set(list.filter((r) => prev.has(r.id) && isEditable(r)).map((r) => r.id)));
+    } catch (e) {
+      setLoadError(e.message || 'Gagal memuat data capaian.');
     }
-    })();
-    return loadDraftsInFlight.current;
-  }
-
-  // Fetch 10 indikator aktif — GET /api/operator/indikator (tanpa periode, pakai aktif terbaru)
-  useEffect(() => {
-    let ignore = false;
-    async function fetchIndikator() {
-      try {
-        // sharedFlight: satu request dengan OperatorContext/Dashboard yang memuat
-        // endpoint sama di halaman ini (dan StrictMode double-effect).
-        const res = await sharedFlight.run(getKey('/api/operator/indikator'), () => apiFetch('/api/operator/indikator', { auth: true }));
-        if (!ignore && res?.periode?.namaPeriode) setPeriodeNama(res.periode.namaPeriode);
-        // backend may return { data: [...] } or array directly
-        const list = Array.isArray(res) ? res : (res.data || res.indikators || res.indikator || []);
-        if (!ignore && Array.isArray(list) && list.length) {
-          const mapped = list.map((it) => ({
-            kode: it.slug || it.kode || it.indikatorKode,
-            nama: it.nama || it.namaIndikator || it.kode,
-            short: it.short || (it.nama || it.kode || '').slice(0, 12),
-            id: it.id,
-          })).filter((x) => x.kode);
-          if (mapped.length) {
-            setIndikators(mapped);
-            setData((prev) => {
-              const flat = Object.values(prev).flat().filter((r) => !String(r.id).startsWith('new-'));
-              return groupByIndikator(flat, mapped);
-            });
-            // ?tab= dari URL (mis. Riwayat › Lanjutkan) — fallback ke tab pertama
-            const wanted = searchParams.get('tab');
-            const initial = mapped.find((i) => i.kode === wanted) ? wanted : mapped[0].kode;
-            setActive((cur) => (mapped.find((i) => i.kode === cur) ? cur : initial));
-            // muat draft periode aktif — hanya bila ada periode (draft difilter per periode di backend)
-            if (res?.periode?.id && !ignore) loadDrafts();
-          }
-        }
-      } catch {
-        // keep skeleton constants — tidak error UI
-      }
-    }
-    fetchIndikator();
-    return () => { ignore = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    setLoaded(true);
+    apiFetch('/api/operator/skor', { auth: true }).then(setSkor).catch(() => setSkor(null));
   }, []);
 
-  const rows = data[active] || [];
-  const counts = useMemo(() => Object.fromEntries(indikators.map((ind) => [ind.kode, (data[ind.kode] || []).length])), [data, indikators]);
-  const activeInd = indikators.find((i) => i.kode === active);
-  const activeIndikatorId = activeInd?.id;
+  // 10 indikator aktif (id dibutuhkan endpoint draft/submit) + baris capaian
+  useEffect(() => {
+    let ignore = false;
+    sharedFlight.run(getKey('/api/operator/indikator'), () => apiFetch('/api/operator/indikator', { auth: true }))
+      .then((res) => {
+        if (ignore) return;
+        if (res?.periode?.namaPeriode) setPeriodeNama(res.periode.namaPeriode);
+        const list = Array.isArray(res) ? res : (res?.data || res?.indikators || res?.indikator || []);
+        const mapped = list.map((it) => {
+          const kode = it.slug || it.kode || it.indikatorKode;
+          return { kode, nama: it.nama || it.namaIndikator || kode, short: shortFor(kode, (it.nama || kode || '').slice(0, 12)), id: it.id };
+        }).filter((x) => x.kode);
+        if (mapped.length) setIndikators(mapped);
+      })
+      .catch(() => { /* tetap pakai konstanta — tabel masih bisa dibaca */ });
+    loadRows();
+    return () => { ignore = true; };
+  }, [loadRows]);
 
-  // Draft server (id numeric) pada tab aktif — untuk strip info & intersep hapus
-  const serverDraftRows = rows.filter((r) => typeof r.id === 'number');
-  const latestDraftUpdate = useMemo(() => {
-    const max = serverDraftRows.reduce((m, r) => {
-      const t = r.updatedAt ? new Date(r.updatedAt).getTime() : 0;
-      return t > m ? t : m;
-    }, 0);
-    return max ? new Date(max).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : null;
-  }, [serverDraftRows]);
+  const setKode = (kode) => {
+    setSearchParams((sp) => { if (kode) sp.set('tab', kode); else sp.delete('tab'); return sp; }, { replace: true });
+  };
 
-  // Baris lokal baru (id "new-…") yang sudah berisi tapi belum tersimpan ke server — dihitung dari SEMUA tab
-  const unsavedCount = useMemo(
-    () =>
-      Object.values(data)
-        .flat()
-        .filter((r) => String(r.id).startsWith('new-') && Object.entries(r).some(([k, v]) => !k.startsWith('_') && !['id', 'indikatorKode', 'status'].includes(k) && String(v ?? '').trim() !== ''))
-        .length,
-    [data]
-  );
+  const scoped = useMemo(() => (activeKode ? rows.filter((r) => r.indikatorKode === activeKode) : rows), [rows, activeKode]);
+  const statusCounts = useMemo(() => scoped.reduce((m, r) => ({ ...m, [r.status]: (m[r.status] || 0) + 1 }), {}), [scoped]);
+  const totalCounts = useMemo(() => rows.reduce((m, r) => ({ ...m, [r.indikatorKode]: (m[r.indikatorKode] || 0) + 1 }), {}), [rows]);
+  const draftCounts = useMemo(() => rows.reduce((m, r) => (r.status === 'Draft' ? { ...m, [r.indikatorKode]: (m[r.indikatorKode] || 0) + 1 } : m), {}), [rows]);
+  const filtered = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    return scoped.filter((r) => (!statusFilter || (statusFilter === HAPUS_DIMINTA ? r.hapusReq?.status === 'menunggu' : r.status === statusFilter))
+      && (!needle || r.summary.join(' ').toLowerCase().includes(needle) || r.indikatorNama.toLowerCase().includes(needle)));
+  }, [scoped, statusFilter, q]);
+  const pg = useClientPage(filtered, `${activeKode}|${statusFilter}|${q}`, OPERATOR_PAGE_SIZE);
 
-  // Jumlah draft server per indikator — badge angka di IndikatorTabs + panel tab aktif
-  const draftCounts = useMemo(() => {
-    const m = {};
-    Object.entries(data).forEach(([kode, list]) => {
-      const n = list.filter((r) => typeof r.id === 'number').length;
-      if (n > 0) m[kode] = n;
-    });
-    return m;
-  }, [data]);
+  const selectedRows = rows.filter((r) => selected.has(r.id));
 
-  const openPanel = () => setPanelOpen(true);
+  const toggle = (id) => setSelected((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggleAll = (checked) => setSelected((prev) => {
+    const n = new Set(prev);
+    pg.pageRows.filter(isEditable).forEach((r) => (checked ? n.add(r.id) : n.delete(r.id)));
+    return n;
+  });
 
-  // Mode "Lanjutkan semua draft" — seluruh draft server lintas indikator
-  const allDrafts = useMemo(() => collectServerDrafts(data), [data]);
-  const allDraftCount = allDrafts.length;
+  const openCreate = () => setForm((f) => ({ open: true, row: null, key: f.key + 1 }));
+  const openEdit = (row) => setForm((f) => ({ open: true, row, key: f.key + 1 }));
+  const closeForm = () => setForm((f) => ({ ...f, open: false }));
 
-  /** Lanjutkan dari panel: sorot + scroll ke baris draft di grid (baris sudah dimuat via loadDrafts). */
-  function focusDraftRow(id) {
-    setPanelOpen(true);
-    requestAnimationFrame(() => {
-      const el = document.querySelector(`[data-row-id="${id}"]`);
-      if (!el) return;
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('ring-2', 'ring-spark', 'ring-offset-2');
-      setTimeout(() => el.classList.remove('ring-2', 'ring-spark', 'ring-offset-2'), 1800);
-    });
+  /** Simpan dari modal form — satu baris, draft atau kirim. Error dilempar ke modal. */
+  async function handleSave({ kode, values, target, id }) {
+    const indikatorId = indikators.find((i) => i.kode === kode)?.id ?? form.row?.indikatorId;
+    if (!indikatorId) throw new Error('Daftar indikator belum termuat. Muat ulang halaman lalu coba lagi.');
+    const item = { ...(id ? { id } : {}), ...buildPayload(kode, values) };
+    try {
+      await apiFetch(`/api/operator/indikator/${indikatorId}/${target === 'submit' ? 'submit' : 'draft'}`, { method: 'POST', body: { items: [item] }, auth: true });
+    } catch (e) {
+      e.message = writeErrorMsg(e, 'Gagal menyimpan. Coba lagi.');
+      throw e;
+    }
+    toast.success(target === 'submit' ? 'Terkirim untuk validasi (Menunggu).' : 'Draft tersimpan.');
+    closeForm();
+    setStatusFilter(null); // status baris berubah — jangan sampai baris "hilang" karena filter status
+    loadRows();
   }
 
-  /** Cari grup indikator yang memuat id (mode "semua" mengedit baris di grupnya sendiri). */
-  const findRowKode = (id) => Object.keys(data).find((kode) => (data[kode] || []).some((r) => String(r.id) === String(id))) || active;
-
-  const updateRow = (id, field, val) => {
-    const kode = findRowKode(id);
-    setData((prev) => ({
-      ...prev,
-      [kode]: (prev[kode] || []).map((r) => (String(r.id) === String(id) ? { ...r, [field]: val, _error: { ...r._error, [field]: undefined } } : r)),
-    }));
-  };
-
-  const removeRow = (id) => {
-    const kode = findRowKode(id);
-    setData((prev) => ({
-      ...prev,
-      [kode]: (prev[kode] || []).filter((r) => String(r.id) !== String(id)).map((r, i) => ({ ...r, _idx: i + 1 })),
-    }));
-  };
-
-  /** Intersep hapus: baris server-draft → modal konfirmasi + DELETE; baris lokal baru → langsung. Pencarian lintas grup (mode semua). */
-  function handleRemoveRequest(id) {
-    const row = Object.values(data).flat().find((r) => String(r.id) === String(id));
-    if (row && typeof row.id === 'number') {
-      setDeleteTarget(row);
+  /** Kirim dari tabel (per baris / terpilih) — baris belum lengkap diarahkan ke form edit. */
+  function requestKirim(list) {
+    const incomplete = list.filter((r) => Object.keys(validateRow(r.indikatorKode, r, { mode: 'submit' })).length);
+    if (incomplete.length) {
+      if (list.length === 1) {
+        toast.error('Baris ini belum lengkap — lengkapi dulu sebelum dikirim.');
+        openEdit(list[0]);
+      } else {
+        toast.error(`${incomplete.length} baris terpilih belum lengkap. Lengkapi lewat Edit atau hapus dari pilihan.`);
+      }
       return;
     }
-    removeRow(id);
+    setKirimRows(list);
   }
 
-  async function confirmDeleteDraft() {
-    if (deleting) return; // guard double-click
-    if (!deleteTarget || typeof deleteTarget.id !== 'number') return;
+  async function confirmKirim() {
+    setKirimBusy(true);
+    const groups = kirimRows.reduce((m, r) => m.set(r.indikatorId, [...(m.get(r.indikatorId) || []), r]), new Map());
+    let sent = 0;
+    const failed = [];
+    // endpoint per indikator → satu request per grup; laporkan hasil per indikator
+    for (const [indikatorId, list] of groups) {
+      try {
+        const items = list.map((r) => ({ id: r.id, ...buildPayload(r.indikatorKode, r) }));
+        await apiFetch(`/api/operator/indikator/${indikatorId}/submit`, { method: 'POST', body: { items }, auth: true });
+        sent += list.length;
+      } catch (e) {
+        failed.push(`${list[0].indikatorNama}: ${writeErrorMsg(e, 'gagal dikirim')}`);
+      }
+    }
+    setKirimBusy(false);
+    setKirimRows(null);
+    if (sent) setStatusFilter(null);
+    if (sent) toast.success(`${sent} baris dikirim untuk validasi.`);
+    if (failed.length) toast.error(`Sebagian gagal dikirim`, { description: failed.join(' • ') });
+    loadRows();
+  }
+
+  async function submitHapus(id, alasan) {
+    try {
+      await apiFetch(`/api/operator/submission-item/${id}/request-delete`, { method: 'POST', body: { alasan }, auth: true });
+      toast.success('Permintaan hapus diajukan — menunggu persetujuan admin.');
+      setHapusTarget(null);
+      loadRows();
+    } catch (e) {
+      toast.error(e.status === 409 ? 'Sudah ada permintaan hapus yang menunggu.' : (e.message || 'Gagal mengajukan hapus.'));
+      if (e.status === 409) { setHapusTarget(null); loadRows(); }
+    }
+  }
+
+  async function confirmDelete() {
+    if (deleting || !deleteTarget) return;
     setDeleting(true);
     try {
       await apiFetch(`/api/operator/submission-item/${deleteTarget.id}`, { method: 'DELETE', auth: true });
-      removeRow(deleteTarget.id);
-      toast.success('Draf dihapus.');
+      toast.success('Draft dihapus.');
       setDeleteTarget(null);
+      loadRows();
     } catch (e) {
-      if (e.status === 404) {
-        // Draf sudah tidak ada di server (state basi / sudah terhapus) → tetap bersihkan dari daftar
-        removeRow(deleteTarget.id);
-        toast.info('Draf sudah tidak ada di server — dihapus dari daftar.');
-        setDeleteTarget(null);
-      } else {
-        throw e; // ditangkap modal → tampilkan error
-      }
+      if (e.status !== 404) throw new Error(writeErrorMsg(e, 'Gagal menghapus draft.'), { cause: e }); // ditampilkan di modal
+      toast.info('Draft sudah tidak ada di server.');
+      setDeleteTarget(null);
+      loadRows();
     } finally {
       setDeleting(false);
     }
   }
 
-  const addRow = () => {
-    const newId = `new-${active}-${Date.now()}`;
-    setData((prev) => ({
-      ...prev,
-      [active]: [...prev[active], { id: newId, indikatorKode: active, status: 'Draft', ...emptyRowFor(active), _idx: prev[active].length + 1, _error: {} }],
-    }));
-  };
-
-  // mode 'draft' hanya memeriksa kolom yang diisi (format), kolom kosong tidak diblokir
-  const validateRows = (mode = 'submit') => {
-    let hasErr = false;
-    const updated = rows.map((r) => {
-      // validasi config-driven per indikator (PRD §11) — required, URL, number, ratio
-      const e = validateRow(active, r, { mode });
-      if (Object.keys(e).length) hasErr = true;
-      return { ...r, _error: e };
-    });
-    if (hasErr) {
-      setData((prev) => ({ ...prev, [active]: updated }));
-    }
-    return !hasErr;
-  };
-
-  /** Baris dianggap "ada isi" jika minimal satu field dinamis terisi. */
-  function rowHasContent(r) {
-    return Object.entries(r).some(([k, v]) => !k.startsWith('_') && !['id', 'indikatorKode', 'status'].includes(k) && String(v ?? '').trim() !== '');
-  }
-
-  const handleDraft = async () => {
-    if (allMode) return; // tombol disembunyikan di mode semua — guard tambahan
-    if (!validateRows('draft')) {
-      toast.error('Format kolom yang diisi belum sesuai.');
-      return;
-    }
-    setBusy('draft');
-    setLastAction(null);
-    // Snapshot status baris sebelum optimistic — untuk revert saat gagal simpan
-    const prevRows = rows;
-    try {
-      // optimistic local
-      setData((prev) => ({ ...prev, [active]: prev[active].map((r) => ({ ...r, status: 'Draft' })) }));
-      if (activeIndikatorId) {
-        // PERTAHANKAN id server → saveItems melakukan UPDATE, bukan membuat duplikat
-        const items = rows.filter(rowHasContent).map((r) => ({ ...(typeof r.id === 'number' ? { id: r.id } : {}), ...buildPayload(active, r) }));
-        if (items.length === 0) {
-          setLastAction({ type: 'info', msg: 'Tidak ada baris berisi untuk disimpan.' });
-          toast.info('Tidak ada baris berisi untuk disimpan.');
-        } else {
-          await apiFetch(`/api/operator/indikator/${activeIndikatorId}/draft`, { method: 'POST', body: { items }, auth: true });
-          const msg = `Draft tersimpan untuk ${activeInd?.nama} — ${items.length} baris.`;
-          setLastAction({ type: 'success', msg });
-          // Toast dengan angka + aksi "Lihat Draft" (API action: Sonner docs via Context7)
-          toast.success(msg, {
-            description: 'Draft tersimpan di server dan bisa dilanjutkan kapan saja.',
-            action: { label: 'Lihat Draft', onClick: openPanel },
-            duration: 6000,
-          });
-          setPanelOpen(true);
-          // Refresh draft server agar panel menampilkan angka & daftar terbaru
-          loadDrafts();
-          // UX: grid popout — kembali ke empty state setelah sukses (draft lanjut via Riwayat › Lanjutkan)
-          setData((prev) => ({ ...prev, [active]: [] }));
-        }
-      } else {
-        const msg = `Draft disimpan lokal untuk ${activeInd?.nama} — ${rows.length} baris (indikator belum aktif).`;
-        setLastAction({ type: 'success', msg });
-        toast.success(msg);
-        setPanelOpen(true);
-        setData((prev) => ({ ...prev, [active]: [] }));
-      }
-    } catch (e) {
-      const msg = e.message || 'Gagal simpan draft. Data lokal tetap tersimpan.';
-      setLastAction({ type: 'error', msg });
-      toast.error(msg);
-      // Revert optimistic — status kembali seperti sebelum klik agar UI jujur (seperti submit cutoff)
-      setData((prev) => ({
-        ...prev,
-        [active]: prev[active].map((r) => {
-          const before = prevRows.find((p) => p.id === r.id);
-          return before ? { ...r, status: before.status } : r;
-        }),
-      }));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const handleSubmit = async () => {
-    if (allMode) return; // tombol disembunyikan di mode semua — guard tambahan
-    if (!validateRows()) {
-      toast.error('Lengkapi field wajib sesuai indikator.');
-      return;
-    }
-    setBusy('submit');
-    setLastAction(null);
-    try {
-      setData((prev) => ({ ...prev, [active]: prev[active].map((r) => ({ ...r, status: 'Menunggu' })) }));
-      if (activeIndikatorId) {
-        const items = rows.filter(rowHasContent).map((r) => ({ ...(r.id && !String(r.id).startsWith('new-') ? { id: r.id } : {}), ...buildPayload(active, r) }));
-        if (items.length === 0) {
-          const msg = 'Tidak ada baris berisi untuk dikirim.';
-          setLastAction({ type: 'error', msg });
-          toast.error(msg);
-          setData((prev) => ({ ...prev, [active]: prev[active].map((r) => ({ ...r, status: 'Draft' })) }));
-        } else {
-          await apiFetch(`/api/operator/indikator/${activeIndikatorId}/submit`, { method: 'POST', body: { items }, auth: true });
-          const msg = `${items.length} baris dikirim untuk validasi (Menunggu).`;
-          setLastAction({ type: 'success', msg });
-          toast.success(msg, { description: `${activeInd?.nama} • ${madrasahNama}` });
-          // UX: grid popout — kembali ke empty state; progres lanjut via Riwayat
-          setData((prev) => ({ ...prev, [active]: [] }));
-        }
-      } else {
-        const msg = `${rows.length} baris dikirim untuk validasi.`;
-        setLastAction({ type: 'success', msg });
-        toast.success(msg);
-        setData((prev) => ({ ...prev, [active]: [] }));
-      }
-    } catch (e) {
-      const msg = e.status === 403 && /cutoff|periode/i.test(e.message) ? 'Periode penilaian sudah berakhir — tidak bisa submit.' : (e.message || 'Gagal kirim. Coba lagi.');
-      setLastAction({ type: 'error', msg });
-      toast.error(msg);
-      // revert optimistic if cutoff
-      if (/berakhir/i.test(msg)) setData((prev) => ({ ...prev, [active]: prev[active].map((r) => ({ ...r, status: 'Draft' })) }));
-    } finally {
-      setBusy(null);
-    }
-  };
+  const btnPrimary = 'inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[12px] bg-eager border-2 border-eager-dark text-white font-black text-[13px] shadow-sticker hover:brightness-[1.03] active:translate-y-[2px] active:shadow-none disabled:opacity-60 disabled:pointer-events-none disabled:shadow-none transition';
 
   return (
     <MotionConfig reducedMotion="user">
     <div className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="font-display font-black tracking-[-0.02em] text-[20px] lg:text-[24px] leading-none text-charcoal">Input Capaian</h1>
-          <p className="text-[12px] font-medium text-pencil mt-1 flex items-center gap-1.5">
-            <Buildings size={12} weight="regular" /> {madrasahNama} • <span className="font-black text-charcoal">{activeInd?.nama}</span>
+      {/* Header — eyebrow madrasah/periode, judul, deskripsi + kartu cut-off */}
+      <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-5">
+        <div className="min-w-0">
+          <p className="text-[12px] font-black text-eager-dark flex items-center gap-1.5">
+            <Buildings size={14} weight="bold" /> {madrasahNama} · Periode {ctxPeriode?.namaPeriode || periodeNama}
+          </p>
+          <h1 className="mt-1.5 font-display font-black tracking-[-0.02em] text-[26px] lg:text-[32px] leading-none text-charcoal">Input Capaian</h1>
+          <p className="mt-2 text-[13px] lg:text-[14px] font-medium text-pencil max-w-[60ch]">
+            Catat capaian madrasah per indikator, lampirkan bukti fisik, lalu kirim untuk divalidasi sebelum batas cut-off.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="hidden sm:inline-flex items-center h-7 px-3 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-bold text-pencil whitespace-nowrap"><span className="font-black text-charcoal">Periode</span> {ctxPeriode?.namaPeriode || periodeNama}</span>
-          <PeriodeCutoffChip periode={ctxPeriode} />
-          <span className="inline-flex items-center h-7 px-3 rounded-full bg-story border-2 border-[#b8eb8a] text-[11px] font-black text-eager-dark whitespace-nowrap">{INDIKATORS.length} indikator</span>
+        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row xl:items-stretch gap-4 shrink-0">
+          <SkorCard skor={skor} final={isHasilFinal(ctxPeriode?.statusEfektif)} />
+          <CutoffCard periode={ctxPeriode} />
         </div>
       </div>
 
@@ -403,266 +249,182 @@ export default function InputCapaian() {
         </div>
       )}
 
-      <IndikatorTabs
-        activeKode={active}
-        onChange={(kode) => {
-          setAllMode(false);
-          setActive(kode);
-          setSearchParams((sp) => { sp.set('tab', kode); return sp; }, { replace: true });
-        }}
-        counts={counts}
-        indikatorList={indikators}
-        draftCounts={draftCounts}
-      />
-
-      {/* Lanjutkan semua draft — buka seluruh draft lintas indikator sekaligus.
-          Seleksi di onPointerDown: kebal badai re-render yang bisa menelan click. */}
-      {allDraftCount > 0 && !allMode && (
-        <button
-          onPointerDown={(e) => { if (e.pointerType !== 'keyboard') { setAllMode(true); setPanelOpen(false); } }}
-          onClick={(e) => { if (e.detail === 0) { setAllMode(true); setPanelOpen(false); } }}
-          className="inline-flex items-center gap-2 h-10 px-4 rounded-full border-2 border-[#cde9ff] bg-[#f0f9ff] text-[#0b5cab] font-black text-[13px] shadow-card hover:brightness-[0.98] transition"
-        >
-          <Rows size={16} weight="bold" />
-          Lanjutkan semua draft
-          <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-spark text-white flex items-center justify-center text-[10px] font-black">{allDraftCount}</span>
-        </button>
-      )}
-
-      {/* Banner mode "Semua Draft" */}
-      {allMode && (
-        <div className="rounded-[16px] border-2 border-[#cde9ff] bg-[#f0f9ff] p-4 flex flex-wrap items-center gap-3">
-          <span className="w-9 h-9 rounded-[12px] bg-[#0b5cab] flex items-center justify-center shrink-0 text-white font-black"><Rows size={16} weight="fill" /></span>
-          <div className="min-w-0">
-            <div className="font-display font-black text-[15px] text-charcoal leading-tight">Semua Draft — {allDraftCount} baris dari {groupDraftsByKode(allDrafts).size} indikator</div>
-            <p className="text-[12px] font-medium text-pencil mt-0.5">Mode baca-edit lintas indikator. Simpan/Kirim dilakukan per indikator lewat tab-nya.</p>
-          </div>
-          <button
-            onClick={() => setAllMode(false)}
-            className="ml-auto inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-white border-2 border-zinc-200 text-charcoal font-black text-[12px] hover:border-charcoal"
-          >
-            <X size={14} weight="bold" /> Tutup
-          </button>
-        </div>
-      )}
-
-      {/* Panel Draft Tersimpan — jawaban visual "berapa draft saya & bagaimana melanjutkannya" (disembunyikan di mode semua) */}
-      {!allMode && (
-        <DraftPanel
-          drafts={serverDraftRows}
-          unsavedCount={unsavedCount}
-          loading={loadingDrafts}
-          open={panelOpen}
-          onToggle={setPanelOpen}
-          onContinue={focusDraftRow}
-          onDelete={(row) => setDeleteTarget(row)}
-        />
-      )}
-
-      <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-4 flex items-start gap-3 shadow-card">
-        <div className="w-9 h-9 rounded-[12px] bg-eager border-2 border-eager-dark shadow-sticker flex items-center justify-center shrink-0 text-white font-black text-[12px]">0{indikators.findIndex((i) => i.kode === active) + 1}</div>
-        <div>
-          <div className="font-display font-black text-[15px] text-charcoal leading-tight">{activeInd?.nama}</div>
-          <div className="text-[11px] font-mono font-bold text-faded">{activeInd?.kode}</div>
-          <p className="text-[12px] font-medium text-pencil mt-1">Tambah baris tanpa batas. Link bukti wajib akses publik &amp; wajib bukti tahun berjalan. Draft tidak masuk skor.</p>
-        </div>
-        <span className="ml-auto hidden sm:inline-flex h-7 px-3 rounded-full bg-zinc-50 border-2 border-zinc-100 text-[11px] font-black text-pencil">{rows.length} baris</span>
+      {/* Ringkasan status — klik untuk memfilter tabel */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {STATUS_CARDS.map(({ status, label, hint, Icon, text, tile, on: onCls }) => {
+          const on = statusFilter === status;
+          return (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={on}
+              onClick={() => setStatusFilter(on ? null : status)}
+              className={`rounded-[16px] border-2 bg-white p-4 text-left shadow-card transition flex items-center gap-3 hover:border-zinc-300 ${on ? `${onCls} ring-4` : 'border-zinc-200'}`}
+            >
+              <span className={`hidden xl:flex w-12 h-12 rounded-[14px] items-center justify-center shrink-0 ${tile}`}><Icon size={22} weight="bold" /></span>
+              <span className="min-w-0">
+                <span className={`block text-[12px] font-black ${text}`}>{label}</span>
+                <span className="block font-display font-black text-[26px] leading-none text-charcoal tabular-nums mt-0.5">{statusCounts[status] || 0}</span>
+                <span className="block text-[11px] font-medium text-pencil mt-1 leading-snug">{hint}</span>
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* MODE SEMUA DRAFT — grid tergrup per indikator, hanya baris draft server */}
-      {allMode ? (
-        allDraftCount === 0 ? (
-          <div className="rounded-[16px] border-2 border-dashed border-zinc-300 bg-white/60 p-10 text-center">
-            <div className="text-[15px] font-display font-black text-charcoal">Tidak ada draft tersimpan</div>
-            <p className="text-[13px] font-medium text-pencil mt-1">Semua draft sudah dikirim atau dihapus.</p>
-            <button onClick={() => setAllMode(false)} className="mt-4 inline-flex items-center gap-1.5 h-10 px-5 rounded-[12px] bg-white border-2 border-zinc-200 text-charcoal font-black text-[13px] hover:border-charcoal">
-              <ArrowSquareOut size={15} weight="bold" /> Kembali ke input
+      <div className="rounded-[20px] border-2 border-zinc-200 bg-white shadow-card">
+        {/* Panel indikator */}
+        <div className="px-4 lg:px-5 pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display font-black text-[16px] text-charcoal">Indikator</h2>
+            <span className="text-[11px] font-medium text-faded">Pilih indikator untuk menyaring daftar</span>
+          </div>
+          <IndikatorTabs
+            wrap
+            showAll
+            allCount={rows.length}
+            activeKode={activeKode}
+            onChange={setKode}
+            indikatorList={indikators}
+            counts={totalCounts}
+            draftCounts={draftCounts}
+            skorMap={skor?.tanpaBobot ? null : skor?.indikator}
+          />
+        </div>
+
+        {/* Toolbar */}
+        <div className="mx-4 lg:mx-5 py-4 border-t-2 border-zinc-100 flex flex-wrap items-center gap-3">
+          <div className="relative flex-1 min-w-[220px] max-w-[360px]">
+            <MagnifyingGlass size={16} weight="regular" color="#afafaf" className="absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              id="capaian-search"
+              type="search"
+              autoComplete="off"
+              aria-label="Cari kegiatan, nama, atau institusi"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Cari kegiatan, nama, institusi…"
+              className="w-full h-11 pl-10 pr-3 rounded-[12px] border-2 border-zinc-200 bg-zinc-50 text-[13px] font-medium text-charcoal placeholder:text-faded focus:outline-none focus:bg-white focus:border-eager focus:ring-2 focus:ring-eager/20"
+            />
+          </div>
+          <label className="relative inline-flex items-center h-11 pl-3.5 pr-9 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-medium text-pencil focus-within:border-eager">
+            Status
+            <select
+              aria-label="Filter status"
+              value={statusFilter || ''}
+              onChange={(e) => setStatusFilter(e.target.value || null)}
+              className="appearance-none bg-transparent pl-2 font-black text-charcoal focus:outline-none cursor-pointer"
+            >
+              <option value="">Semua</option>
+              {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+            <CaretDown size={14} weight="bold" className="absolute right-3 pointer-events-none text-charcoal" />
+          </label>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => requestKirim(selectedRows)}
+              disabled={inputTutup || selectedRows.length === 0}
+              title={selectedRows.length === 0 ? 'Centang baris Draft/Ditolak untuk dikirim sekaligus' : undefined}
+              className="inline-flex items-center justify-center gap-2 h-11 px-4 rounded-[12px] bg-white border-2 border-zinc-200 text-charcoal font-black text-[13px] hover:border-charcoal disabled:opacity-50 disabled:pointer-events-none transition"
+            >
+              <PaperPlaneTilt size={16} weight="bold" /> Kirim terpilih{selectedRows.length > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-eager text-white text-[11px] flex items-center justify-center">{selectedRows.length}</span>}
+            </button>
+            <button
+              type="button"
+              onClick={openCreate}
+              disabled={inputTutup}
+              title={inputTutup ? 'Input ditutup untuk periode ini' : undefined}
+              className={`${btnPrimary} h-11`}
+            >
+              <Plus size={16} weight="bold" /> Tambah Capaian
             </button>
           </div>
-        ) : (
-          <div className="space-y-6">
-            {[...groupDraftsByKode(allDrafts).entries()].map(([kode, list]) => {
-              const ind = indikators.find((i) => i.kode === kode);
-              return (
-                <div key={kode}>
-                  <div className="flex items-center gap-2.5 mb-3">
-                    <span className="inline-flex items-center justify-center w-7 h-7 rounded-[10px] bg-eager border-2 border-eager-dark text-white text-[11px] font-black">0{indikators.findIndex((i) => i.kode === kode) + 1}</span>
-                    <span className="font-display font-black text-[14px] text-charcoal">{ind?.nama || kode}</span>
-                    <span className="inline-flex items-center h-6 px-2.5 rounded-full bg-zinc-50 border-2 border-zinc-100 text-[11px] font-black text-pencil">{list.length} draft</span>
-                    <button
-                      onClick={() => {
-                        setAllMode(false);
-                        setActive(kode);
-                        setSearchParams((sp) => { sp.set('tab', kode); return sp; }, { replace: true });
-                      }}
-                      className="ml-auto inline-flex items-center gap-1 h-8 px-3 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black text-charcoal hover:border-charcoal"
-                    >
-                      Buka tab <ArrowSquareOut size={12} weight="bold" />
-                    </button>
-                  </div>
-                  {list.length > 0 && (
-                    <div className="mb-3 rounded-[12px] bg-[#f0f9ff] border-2 border-[#cde9ff] px-4 py-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-bold text-charcoal">
-                      <Info size={14} weight="fill" color="#0b5cab" />
-                      <span>Draf tersimpan • {list.length} baris</span>
-                      <span className="ml-auto text-[11px] font-medium text-pencil hidden sm:inline">Edit di sini atau buka tab untuk Simpan/Kirim</span>
-                    </div>
-                  )}
-                  <div className="grid gap-4">
-                    {list.map((r) => (
-                      <div key={r.id} data-row-id={r.id} className="rounded-[16px] scroll-mt-24 transition-shadow">
-                        <CapaianRow row={r} indikatorKode={kode} onChange={updateRow} onRemove={handleRemoveRequest} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
+        </div>
+
+        {(statusFilter || activeInd) && (
+          <div className="px-4 lg:px-5 py-2 border-t-2 border-zinc-100 flex flex-wrap items-center gap-2 text-[11px] font-bold text-faded">
+            <span>Menampilkan {activeInd ? <b className="text-charcoal">{activeInd.nama}</b> : 'semua indikator'}</span>
+            {statusFilter && <>
+              <span>• status <b className="text-charcoal">{statusFilter}</b></span>
+              <button type="button" onClick={() => setStatusFilter(null)} className="underline hover:text-charcoal">hapus filter status</button>
+            </>}
           </div>
-        )
-      ) : (
-      /* Grid baris ↔ Empty state — AnimatePresence popout (Context7 /grx7/framer-motion) */
-      <AnimatePresence mode="wait" initial={false}>
-        {rows.length === 0 ? (
-          <motion.div
-            key={`empty-${active}`}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="rounded-[16px] border-2 border-dashed border-zinc-300 bg-white/60 p-10 text-center"
-          >
-            {loadingDrafts ? (
-              <div className="inline-flex items-center gap-2 text-[13px] font-bold text-pencil">
-                <SpinnerGap size={16} weight="bold" className="animate-spin" /> Memuat draft tersimpan…
-              </div>
-            ) : (
-              <>
-                <div className="w-14 h-14 rounded-full bg-zinc-50 border-2 border-zinc-200 mx-auto flex items-center justify-center">
-                  <Stack size={22} weight="regular" color="#afafaf" />
-                </div>
-                <div className="text-[15px] font-display font-black text-charcoal mt-4">Belum ada baris capaian</div>
-                <p className="text-[13px] font-medium text-pencil mt-1 max-w-[46ch] mx-auto">
-                  Tambahkan baris pertama untuk indikator <b>{activeInd?.nama}</b> — bisa lebih dari satu, tanpa batas jumlah.
-                </p>
-                <button
-                  onClick={addRow}
-                  className="mt-5 inline-flex items-center gap-2 h-11 px-6 rounded-[12px] bg-eager border-2 border-eager-dark text-white font-black text-[14px] shadow-sticker hover:brightness-[1.03] active:translate-y-[2px] active:shadow-none transition"
-                >
-                  <PlusCircle size={18} weight="bold" color="white" /> Tambah Baris Baru
-                </button>
-              </>
-            )}
-          </motion.div>
-        ) : (
-          <motion.div
-            key={`grid-${active}`}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12, scale: 0.985 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
-          >
-          {/* Strip info draf — visibilitas bahwa baris di bawah adalah draf tersimpan (disembunyikan di mode semua) */}
-            {serverDraftRows.length > 0 && !allMode && (
-              <div className="mb-4 rounded-[12px] bg-[#f0f9ff] border-2 border-[#cde9ff] px-4 py-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] font-bold text-charcoal">
-                <Info size={14} weight="fill" color="#0b5cab" />
-                <span>Draf tersimpan • {serverDraftRows.length} baris</span>
-                {latestDraftUpdate && <span className="font-medium text-pencil">• terakhir diubah {latestDraftUpdate}</span>}
-                <span className="ml-auto text-[11px] font-medium text-pencil hidden sm:inline">Lanjutkan mengedit lalu Simpan/Kirim</span>
-              </div>
-            )}
-
-            <div className="grid gap-4">
-              {rows.map((r) => (
-                <div key={r.id} data-row-id={r.id} className="rounded-[16px] scroll-mt-24 transition-shadow">
-                  <CapaianRow row={r} indikatorKode={active} onChange={updateRow} onRemove={handleRemoveRequest} />
-                </div>
-              ))}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 mt-4">
-              <button onClick={addRow} className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[12px] bg-white border-2 border-zinc-200 text-charcoal font-black text-[13px] hover:border-charcoal">
-                <PlusCircle size={16} weight="bold" /> Tambah baris baru
-              </button>
-              <span className="text-[11px] font-medium text-faded">Tanpa batas jumlah (PRD anti-goal)</span>
-            </div>
-          </motion.div>
         )}
-      </AnimatePresence>
-      )}
 
-      {/* Modal konfirmasi hapus draft (hard delete + audit trail) */}
+        {!loaded && !loadError ? (
+          <div className="p-10 flex items-center justify-center gap-2 text-[13px] font-bold text-pencil">
+            <SpinnerGap size={16} weight="bold" className="animate-spin" /> Memuat data capaian…
+          </div>
+        ) : loadError ? (
+          <div className="p-10 text-center">
+            <WarningCircle size={24} weight="fill" color="#dc2626" className="mx-auto" />
+            <div className="text-[13px] font-black text-charcoal mt-2">{loadError}</div>
+            <button type="button" onClick={() => { setLoaded(false); loadRows(); }} className="mt-3 inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-white border-2 border-zinc-200 text-[12px] font-black hover:border-charcoal">
+              <ArrowClockwise size={14} weight="bold" /> Coba lagi
+            </button>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="p-10 text-center">
+            <div className="w-14 h-14 rounded-full bg-zinc-50 border-2 border-zinc-200 mx-auto flex items-center justify-center">
+              <Stack size={22} weight="regular" color="#afafaf" />
+            </div>
+            <div className="text-[15px] font-display font-black text-charcoal mt-4">
+              {!q && !statusFilter ? 'Belum ada capaian' : 'Tidak ada data yang cocok'}
+            </div>
+            {/* tanpa tombol kedua — "Tambah Capaian" cukup satu, di toolbar */}
+            <p className="text-[13px] font-medium text-pencil mt-1 max-w-[46ch] mx-auto">
+              {!q && !statusFilter
+                ? <>Klik <b>Tambah Capaian</b> untuk menambahkan capaian{activeInd ? <> <b>{activeInd.nama}</b></> : ''} — bisa lebih dari satu, tanpa batas jumlah.</>
+                : 'Ubah kata kunci atau filter status.'}
+            </p>
+          </div>
+        ) : (
+          <CapaianTable
+            rows={pg.pageRows}
+            offset={pg.offset}
+            selected={selected}
+            onToggle={toggle}
+            onToggleAll={toggleAll}
+            locked={inputTutup}
+            showIndikator={!activeKode}
+            onView={setDetailRow}
+            onRequestDelete={(r) => setHapusTarget({ id: r.id, namaKegiatan: r.summary[0] || r.indikatorNama, indikatorNama: r.indikatorNama, institusi: r.institusi || '-', tanggalDisetujui: r._raw?.updatedAt || r.updatedAt, skor: r._raw?.skor ?? '-', submissionItemId: r.id })}
+            onEdit={openEdit}
+            onSubmit={(r) => requestKirim([r])}
+            onDelete={setDeleteTarget}
+          />
+        )}
+        <Pagination page={pg.page} total={loadError ? 0 : pg.total} pageSize={pg.pageSize} onChange={pg.setPage} />
+      </div>
+
+      <div className="rounded-[16px] bg-amber-50 border-2 border-amber-200 px-4 py-3 flex gap-2.5 text-[12px] font-medium text-amber-900">
+        <Info size={16} weight="bold" className="shrink-0 mt-0.5" />
+        <span><b>Catatan:</b> Capaian yang masih berstatus Draft baru tersimpan dan belum dihitung sebagai skor. Setelah Anda kirim, capaian akan diperiksa dulu oleh petugas sebelum dihitung. Link bukti harus bisa dibuka oleh siapa saja dan berasal dari tahun ini. Capaian tahun-tahun sebelumnya ada di menu <b>Arsip Periode</b>. Capaian yang sedang diperiksa tidak bisa diubah atau dihapus. Capaian yang sudah disetujui hanya bisa dihapus dengan mengajukan permintaan ke admin (klik ikon tempat sampah).</span>
+      </div>
+
+      <CapaianFormModal
+        key={form.key}
+        open={form.open}
+        row={form.row}
+        indikators={indikators}
+        defaultKode={activeKode}
+        locked={inputTutup}
+        skor={skor}
+        onSave={handleSave}
+        onClose={closeForm}
+      />
+      <CapaianDetailModal row={detailRow} locked={inputTutup} onClose={() => setDetailRow(null)} onEdit={(r) => { setDetailRow(null); openEdit(r); }} />
+      {hapusTarget && <DeleteRequestModal item={hapusTarget} onClose={() => setHapusTarget(null)} onSubmit={submitHapus} />}
+      <KirimConfirmModal rows={kirimRows} busy={kirimBusy} onConfirm={confirmKirim} onClose={() => setKirimRows(null)} />
       {deleteTarget && (
         <DeleteDraftModal
-          draft={deleteTarget}
+          draft={{ id: deleteTarget.id, indikatorNama: deleteTarget.indikatorNama, namaKegiatan: deleteTarget.summary[0], updatedAt: deleteTarget.updatedAt }}
           busy={deleting}
-          onConfirm={confirmDeleteDraft}
+          onConfirm={confirmDelete}
           onClose={() => setDeleteTarget(null)}
         />
       )}
-
-      {/* Sticky action bar — selalu terlihat saat scroll; feedback tepat di titik aksi (UX fix) */}
-      <div className="sticky bottom-0 z-20 -mx-4 lg:-mx-6 px-4 lg:px-6 py-3 bg-white/95 backdrop-blur border-t-2 border-zinc-100 shadow-[0_-4px_16px_rgba(0,0,0,0.04)]">
-        <div className="max-w-[1100px] mx-auto">
-          {/* Status inline aria-live — diumumkan screen reader; visual pendamping tombol */}
-          <div aria-live="polite" role="status" className="min-h-[20px] mb-1.5">
-            {busy ? (
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-black text-spark">
-                <SpinnerGap size={14} weight="bold" className="animate-spin" />
-                {busy === 'draft' ? 'Menyimpan draft…' : 'Mengirim untuk validasi…'}
-              </span>
-            ) : lastAction ? (
-              <span className={`inline-flex items-center gap-1.5 text-[12px] font-bold ${lastAction.type === 'success' ? 'text-emerald-700' : lastAction.type === 'error' ? 'text-red-600' : 'text-sky-600'}`}>
-                {lastAction.type === 'success' ? <CheckCircle size={14} weight="fill" /> : lastAction.type === 'error' ? <WarningCircle size={14} weight="fill" /> : <Info size={14} weight="regular" />}
-                {lastAction.msg}
-              </span>
-            ) : allMode ? (
-              <span className="text-[11px] font-medium text-faded">Mode Semua Draft — Simpan/Kirim dilakukan per indikator lewat tab-nya.</span>
-            ) : rows.length === 0 ? (
-              <span className="text-[11px] font-medium text-faded">Tambahkan baris terlebih dahulu untuk menyimpan atau mengirim.</span>
-            ) : (
-              <span className="text-[11px] font-medium text-faded">Draft tidak masuk skor. Kirim untuk masuk antrian validasi Admin.</span>
-            )}
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-3">
-            {!allMode && (
-              <button
-                onClick={handleDraft}
-                disabled={!!busy || rows.length === 0 || inputTutup}
-                title={inputTutup ? 'Input ditutup untuk periode ini' : rows.length === 0 ? 'Tambahkan baris terlebih dahulu' : undefined}
-                className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-[12px] bg-white border-2 border-zinc-200 text-charcoal font-black text-[14px] hover:border-charcoal hover:bg-zinc-50 disabled:opacity-60 disabled:pointer-events-none transition"
-              >
-                {busy === 'draft' ? <SpinnerGap size={16} weight="bold" className="animate-spin" /> : <FloppyDisk size={16} weight="regular" />}
-                {busy === 'draft' ? 'Menyimpan…' : 'Simpan Draft'}
-              </button>
-            )}
-            {!allMode && (
-              <button
-                onClick={handleSubmit}
-                disabled={!!busy || rows.length === 0 || inputTutup}
-                title={inputTutup ? 'Input ditutup untuk periode ini' : rows.length === 0 ? 'Tambahkan baris terlebih dahulu' : undefined}
-                className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-[12px] bg-eager border-2 border-eager-dark text-white font-black text-[14px] shadow-sticker hover:brightness-[1.03] active:translate-y-[2px] active:shadow-none disabled:opacity-60 disabled:pointer-events-none disabled:shadow-none transition"
-              >
-                {busy === 'submit' ? <SpinnerGap size={16} weight="fill" color="white" className="animate-spin" /> : <PaperPlaneTilt size={16} weight="fill" color="white" />}
-                {busy === 'submit' ? 'Mengirim…' : 'Kirim untuk Validasi'}
-              </button>
-            )}
-            {allMode && (
-              <button
-                onClick={() => setAllMode(false)}
-                className="flex-1 inline-flex items-center justify-center gap-2 h-11 rounded-[12px] bg-white border-2 border-zinc-200 text-charcoal font-black text-[14px] hover:border-charcoal transition"
-              >
-                <ArrowSquareOut size={16} weight="bold" /> Tutup mode Semua Draft — kembali ke tab aktif
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 flex gap-2 text-[11px] font-medium text-pencil">
-        <Info size={14} weight="regular" color="#afafaf" className="shrink-0 mt-0.5" />
-        <span>Link bukti wajib diisi, wajib bukti tahun berjalan, dan harus bisa dibuka Admin di tab baru. Draft tersimpan di server dan bisa dilanjutkan.</span>
-      </div>
     </div>
     </MotionConfig>
   );
