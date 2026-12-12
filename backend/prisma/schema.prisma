@@ -92,6 +92,7 @@ model User {
   name                 String
   email                String?            @unique // opsional — kontak saja, bukan identitas login
   mustChangePassword   Boolean            @default(false) // true = wajib ganti password (password awal = NSM)
+  tokenVersion         Int                @default(0) // naik saat ganti password → refresh token lama (perangkat lain) ditolak
   telepon              String?            // No. Telepon/WhatsApp operator (dari form daftar)
   role                 String             @default("operator") // operator, admin, pengawas
   status               StatusUser         @default(menunggu)

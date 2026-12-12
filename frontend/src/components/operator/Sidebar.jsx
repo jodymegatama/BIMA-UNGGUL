@@ -1,13 +1,14 @@
 import { kelompokLabel } from '../../constants/indikator';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { SquaresFour, PlusCircle, ClockCounterClockwise, User, SignOut, Trophy, Buildings, Trash, BookOpen } from 'phosphor-react';
+import { SquaresFour, PlusCircle, ClockCounterClockwise, UserCircle, SignOut, Trophy, Buildings, Trash, BookOpen } from 'phosphor-react';
 
 const menu = [
   { to: '/operator', label: 'Dashboard', icon: SquaresFour, end: true },
   { to: '/operator/input', label: 'Input Capaian', icon: PlusCircle },
   { to: '/operator/riwayat', label: 'Riwayat', icon: ClockCounterClockwise },
   { to: '/operator/hapus-data', label: 'Hapus Data', icon: Trash },
-  { to: '/operator/profil', label: 'Profil Madrasah', icon: User },
+  { to: '/operator/profil', label: 'Profil Madrasah', icon: Buildings },
+  { to: '/operator/akun', label: 'Akun Saya', icon: UserCircle },
   { to: '/operator/panduan', label: 'Panduan', icon: BookOpen },
 ];
 
@@ -40,7 +41,7 @@ export default function Sidebar({ madrasah, operator, onNavigate, onLogout }) {
         <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-full bg-white border-2 border-zinc-200 flex items-center justify-center shrink-0">
-              <User size={18} weight="regular" color="#777777" />
+              <UserCircle size={18} weight="regular" color="#777777" />
             </div>
             <div className="min-w-0">
               <div className="text-[13px] font-black text-charcoal leading-none truncate">{operator.nama}</div>

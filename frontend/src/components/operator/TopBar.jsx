@@ -13,6 +13,7 @@ const titleMap = {
   '/operator/input': 'Input Capaian',
   '/operator/riwayat': 'Riwayat Submission',
   '/operator/profil': 'Profil Madrasah',
+  '/operator/akun': 'Akun Saya',
   '/operator/panduan': 'Panduan Pengisian',
 };
 

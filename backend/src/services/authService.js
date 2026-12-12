@@ -234,12 +234,16 @@ export async function changePassword(userId, currentPassword, newPassword) {
   if (String(newPassword) === String(user.madrasah?.nsm || '')) {
     throw new HttpError(400, 'SAME_AS_NSM', 'Password baru tidak boleh sama dengan NSM');
   }
+  if (await comparePassword(newPassword, user.password)) {
+    throw new HttpError(400, 'SAME_AS_CURRENT', 'Password baru harus berbeda dari password saat ini');
+  }
 
   const hash = await hashPassword(newPassword);
+  // tokenVersion naik → refresh token perangkat lain ditolak (lihat authController.refresh)
   const updated = await prisma.user.update({
     where: { id: userId },
-    data: { password: hash, mustChangePassword: false },
-    select: { id: true, nip: true, name: true, email: true, telepon: true, role: true, madrasahId: true },
+    data: { password: hash, mustChangePassword: false, tokenVersion: { increment: 1 } },
+    select: { id: true, nip: true, name: true, email: true, telepon: true, role: true, madrasahId: true, tokenVersion: true },
   });
   return updated;
 }
