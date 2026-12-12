@@ -194,7 +194,7 @@ export async function login(req, res) {
   };
 
   const accessToken = authService.generateAccessToken(tokenPayload);
-  const refreshToken = authService.generateRefreshToken({ userId: user.id });
+  const refreshToken = authService.generateRefreshToken({ userId: user.id, tv: user.tokenVersion });
 
   res.cookie('refreshToken', refreshToken, AUTH_CONFIG.COOKIE_OPTIONS);
 
@@ -247,7 +247,8 @@ export async function changePassword(req, res) {
     madrasahId: user.madrasahId,
     mustChangePassword: user.mustChangePassword,
   });
-  const refreshToken = authService.generateRefreshToken({ userId: user.id });
+  // Perangkat ini dapat token versi baru → tetap login; perangkat lain keluar saat refresh.
+  const refreshToken = authService.generateRefreshToken({ userId: user.id, tv: user.tokenVersion });
   res.cookie('refreshToken', refreshToken, AUTH_CONFIG.COOKIE_OPTIONS);
 
   await prisma.auditLog.create({
@@ -305,6 +306,12 @@ export async function refresh(req, res) {
 
   if (!user || user.status !== 'aktif') {
     return res.status(401).json({ error: 'User tidak aktif atau tidak ditemukan', code: 'INVALID_USER' });
+  }
+
+  // Password diganti setelah token ini terbit → sesi dicabut. `?? 0`: token lama tanpa `tv` tetap valid.
+  if ((decoded.tv ?? 0) !== user.tokenVersion) {
+    res.clearCookie('refreshToken', AUTH_CONFIG.COOKIE_OPTIONS);
+    return res.status(401).json({ error: 'Sesi berakhir karena password diganti. Silakan login lagi.', code: 'SESSION_REVOKED' });
   }
 
   const newAccessToken = authService.generateAccessToken({
