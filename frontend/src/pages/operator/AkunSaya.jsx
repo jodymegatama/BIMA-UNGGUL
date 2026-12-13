@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { UserCircle, LockKey, Info, ShieldCheck, CheckCircle, Laptop, X, PencilSimple } from 'phosphor-react';
 import { useAuth } from '../../context/AuthContext';
 import PasswordChangeForm from '../../components/auth/PasswordChangeForm';
+import Modal from '../../components/shared/Modal';
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 
@@ -81,12 +82,68 @@ function PasswordModal({ onClose, onSuccess }) {
   );
 }
 
+const inputCls = 'mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 focus:border-ink focus:ring-zinc-200';
+
+function ProfilModal({ open, user, onSave, onClose }) {
+  const [form, setForm] = useState({ name: '', email: '', telepon: '' });
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setForm({ name: user?.name || '', email: user?.email || '', telepon: user?.telepon || '' });
+      setErr('');
+    }
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    try {
+      await onSave(form);
+      onClose();
+    } catch (ex) {
+      setErr(ex.message || 'Gagal menyimpan.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal open={open} onClose={onClose} title="Ubah data akun" icon={<UserCircle size={18} weight="regular" />} size="sm" dismissible={!busy}>
+      <form onSubmit={submit} className="space-y-4">
+        <div>
+          <label htmlFor="profil-nama" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Nama</label>
+          <input id="profil-nama" data-autofocus required minLength={3} maxLength={100} value={form.name} onChange={set('name')} className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="profil-email" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Email</label>
+          <input id="profil-email" type="email" value={form.email} onChange={set('email')} placeholder="opsional" className={inputCls} />
+        </div>
+        <div>
+          <label htmlFor="profil-telepon" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Kontak no. telepon</label>
+          <input id="profil-telepon" type="tel" inputMode="tel" value={form.telepon} onChange={set('telepon')} placeholder="08xxxxxxxxxx" className={inputCls} />
+        </div>
+        {err && <div role="alert" className="rounded-[12px] bg-red-50 border-2 border-red-200 text-red-900 px-3 py-2 text-[12px] font-bold">{err}</div>}
+        <div className="flex gap-2 justify-end">
+          <button type="button" onClick={onClose} disabled={busy} className="h-9 px-4 rounded-full bg-white border-2 border-zinc-200 text-[12px] font-black hover:border-zinc-300">Batal</button>
+          <button type="submit" disabled={busy} className="h-9 px-4 rounded-full bg-eager border-2 border-eager-dark text-white text-[12px] font-black shadow-sticker disabled:opacity-60">{busy ? 'Menyimpan…' : 'Simpan'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
 /**
  * AkunSaya — /operator/akun
  * Info akun (read-only, dari sesi) + ringkasan keamanan; ubah password lewat modal.
  */
 export default function AkunSaya() {
-  const { user } = useAuth();
+  const { user, updateProfile } = useAuth();
+  const [profilOpen, setProfilOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [changed, setChanged] = useState(false);
   const closeModal = useCallback(() => setModalOpen(false), []);
@@ -104,16 +161,26 @@ export default function AkunSaya() {
       </div>
 
       <section className="rounded-[16px] border-2 border-zinc-200 bg-white p-5 shadow-card">
-        <CardTitle icon={UserCircle}>Informasi akun</CardTitle>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <CardTitle icon={UserCircle}>Informasi akun</CardTitle>
+          <button
+            type="button"
+            onClick={() => setProfilOpen(true)}
+            className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full bg-white border-2 border-zinc-200 text-charcoal font-black text-[12px] hover:border-zinc-300 active:translate-y-[1px] transition"
+          >
+            <PencilSimple size={14} weight="bold" /> Ubah data
+          </button>
+        </div>
         <div className="mt-4 grid sm:grid-cols-2 gap-3">
           <InfoItem label="Nama">{user?.name}</InfoItem>
           <InfoItem label="NSM (ID login)" mono>{user?.nsm}</InfoItem>
           <InfoItem label="Madrasah">{user?.namaMadrasah}</InfoItem>
           <InfoItem label="Email">{user?.email}</InfoItem>
+          <InfoItem label="Kontak no. telepon">{user?.telepon}</InfoItem>
         </div>
         <div className="mt-3 rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-3 flex gap-2">
           <Info size={16} weight="regular" color="#777777" className="shrink-0 mt-0.5" />
-          <p className="text-[11px] leading-5 font-medium text-pencil">Nama, NSM, dan email diubah oleh Admin Seksi Pendma.</p>
+          <p className="text-[11px] leading-5 font-medium text-pencil">Nama, email, dan no. telepon bisa Anda ubah sendiri. NSM dan madrasah hanya bisa diubah oleh Admin Seksi Pendma.</p>
         </div>
       </section>
 
@@ -163,6 +230,7 @@ export default function AkunSaya() {
         </div>
       </section>
 
+      <ProfilModal open={profilOpen} user={user} onSave={updateProfile} onClose={() => setProfilOpen(false)} />
       {modalOpen && <PasswordModal onClose={closeModal} onSuccess={handleSuccess} />}
     </div>
   );

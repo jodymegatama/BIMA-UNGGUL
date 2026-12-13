@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import Select from '../shared/Select';
 import { apiFetch } from '../../lib/api';
 import { X, Buildings } from 'phosphor-react';
 import { JENJANG_OPTIONS, kelompokLabel } from '../../constants/indikator';
@@ -99,24 +100,15 @@ export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="madrasah-jenjang" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Jenjang {isEdit && <span className="text-faded font-bold">(immutable)</span>}</label>
-              <select
-                id="madrasah-jenjang" name="jenjang" value={jenjang} disabled={isEdit}
-                onChange={(e) => setJenjang(e.target.value)}
-                className="mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 focus:border-ink focus:ring-zinc-200 disabled:bg-zinc-50 disabled:text-faded"
-              >
-                {JENJANG_OPTIONS.map((j) => <option key={j.value} value={j.value}>{j.label}</option>)}
-              </select>
+              <div className="mt-1.5">
+                <Select variant="field" id="madrasah-jenjang" name="jenjang" value={jenjang} onChange={setJenjang} disabled={isEdit} options={JENJANG_OPTIONS.map((j) => ({ value: j.value, label: j.label }))} />
+              </div>
             </div>
             <div>
               <label htmlFor="madrasah-kepemilikan" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Kepemilikan {isEdit && <span className="text-faded font-bold">(immutable)</span>}</label>
-              <select
-                id="madrasah-kepemilikan" name="statusKepemilikan" value={kepemilikan} disabled={isEdit}
-                onChange={(e) => setKepemilikan(e.target.value)}
-                className="mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 focus:border-ink focus:ring-zinc-200 disabled:bg-zinc-50 disabled:text-faded"
-              >
-                <option value="Negeri">Negeri</option>
-                <option value="Swasta">Swasta</option>
-              </select>
+              <div className="mt-1.5">
+                <Select variant="field" id="madrasah-kepemilikan" name="statusKepemilikan" value={kepemilikan} onChange={setKepemilikan} disabled={isEdit} options={[{ value: 'Negeri', label: 'Negeri' }, { value: 'Swasta', label: 'Swasta' }]} />
+              </div>
             </div>
           </div>
 
@@ -148,17 +140,13 @@ export default function MadrasahForm({ onClose, onSubmit, initial = null }) {
           {isEdit && (
             <div>
               <label htmlFor="madrasah-pengawas" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Pengawas Pembina</label>
-              <select
-                id="madrasah-pengawas" name="pengawasId" value={pengawasId}
-                onChange={(e) => setPengawasId(e.target.value)}
-                className="mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 focus:border-ink focus:ring-zinc-200"
-              >
-                <option value="">— Tanpa pengawas (divalidasi Admin) —</option>
-                {pengawasId && !pengawasList.some((p) => String(p.id) === pengawasId) && (
-                  <option value={pengawasId}>{initial?.pengawas?.name || `Pengawas #${pengawasId}`}</option>
-                )}
-                {pengawasList.map((p) => <option key={p.id} value={String(p.id)}>{p.name} • {p.binaan} binaan</option>)}
-              </select>
+              <div className="mt-1.5">
+                <Select variant="field" id="madrasah-pengawas" name="pengawasId" value={pengawasId} onChange={setPengawasId} options={[
+                { value: '', label: '— Tanpa pengawas (divalidasi Admin) —' },
+                ...(pengawasId && !pengawasList.some((p) => String(p.id) === pengawasId) ? [{ value: pengawasId, label: initial?.pengawas?.name || `Pengawas #${pengawasId}` }] : []),
+                ...pengawasList.map((p) => ({ value: String(p.id), label: p.name, hint: `${p.binaan} binaan` })),
+              ]} />
+              </div>
             </div>
           )}
 

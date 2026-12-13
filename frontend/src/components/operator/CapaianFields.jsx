@@ -1,6 +1,7 @@
 import { Link as LinkIcon, WarningCircle } from 'phosphor-react';
 import { INDIKATOR_FIELDS } from '../../constants/indikator';
 import { ratioPct } from '../../lib/capaianRows';
+import Select from '../shared/Select';
 
 /**
  * CapaianFields — field dinamis per indikator dari INDIKATOR_FIELDS (PRD §11).
@@ -123,18 +124,13 @@ export default function CapaianFields({ values, indikatorKode, errors = {}, onCh
       return (
         <div key={f.key} className={wide(f)}>
           <Label htmlFor={id} field={f} />
-          <select
-            id={id}
-            name={id}
-            value={values[f.key] ?? ''}
-            onChange={(e) => onChange(f.key, e.target.value)}
-            className={`mt-1.5 w-full h-12 px-3 ${inputCls(err)}`}
-          >
-            <option value="">{f.placeholder || 'Pilih...'}</option>
-            {(f.options || []).map((opt) => (
-              <option key={opt.value} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
+          <div className="mt-1.5">
+            <Select
+              variant="field" size="lg" id={id} name={id} value={values[f.key] ?? ''} error={err}
+              onChange={(v) => onChange(f.key, v)} placeholder={f.placeholder || 'Pilih...'}
+              options={(f.options || []).map((opt) => ({ value: opt.value, label: opt.label }))}
+            />
+          </div>
           <FieldError msg={err} />
         </div>
       );

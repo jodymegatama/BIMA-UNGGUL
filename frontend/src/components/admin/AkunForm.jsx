@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import Select from '../shared/Select';
 import { X, Buildings, ShieldCheck, Hash, MagnifyingGlass, SpinnerGap } from 'phosphor-react';
 import { apiFetch } from '../../lib/api';
 
@@ -156,27 +157,15 @@ export default function AkunForm({ onClose, onSubmit, initial = null, defaultRol
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="akun-role" className="block text-[11px] font-black tracking-wide text-charcoal uppercase flex items-center gap-1"><ShieldCheck size={12} /> Role</label>
-              <select
-                id="akun-role" name="role" value={role}
-                onChange={(e) => setRole(e.target.value)}
-                className="mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 focus:border-ink focus:ring-zinc-200"
-              >
-                <option value="operator">Operator Madrasah</option>
-                <option value="pengawas">Pengawas Madrasah</option>
-                <option value="admin">Admin Seksi Pendma</option>
-              </select>
+              <div className="mt-1.5">
+                <Select variant="field" id="akun-role" name="role" value={role} onChange={setRole} options={[{ value: 'operator', label: 'Operator Madrasah' }, { value: 'pengawas', label: 'Pengawas Madrasah' }, { value: 'admin', label: 'Admin Seksi Pendma' }]} />
+              </div>
             </div>
             <div>
               <label htmlFor="akun-status" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">Status</label>
-              <select
-                id="akun-status" name="status" value={status}
-                onChange={(e) => setStatus(e.target.value)}
-                className="mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 focus:border-ink focus:ring-zinc-200"
-              >
-                <option value="aktif">Aktif</option>
-                <option value="nonaktif">Nonaktif</option>
-                {isEdit && <option value="menunggu">Menunggu</option>}
-              </select>
+              <div className="mt-1.5">
+                <Select variant="field" id="akun-status" name="status" value={status} onChange={setStatus} options={[{ value: 'aktif', label: 'Aktif' }, { value: 'nonaktif', label: 'Nonaktif' }, ...(isEdit ? [{ value: 'menunggu', label: 'Menunggu' }] : [])]} />
+              </div>
             </div>
           </div>
 

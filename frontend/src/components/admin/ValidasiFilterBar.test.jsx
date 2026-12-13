@@ -9,7 +9,8 @@ describe('ValidasiFilterBar — chip kelompok', () => {
   it('menyediakan RA dan empat kelompok saja', () => {
     render(<ValidasiFilterBar filters={FILTERS} onChange={vi.fn()} />);
     expect(screen.getByRole('button', { name: 'RA' })).toBeInTheDocument();
-    expect(screen.getAllByRole('button')).toHaveLength(6);
+    // 3 dropdown filter (aria-haspopup) bukan chip kelompok
+    expect(screen.getAllByRole('button').filter((b) => !b.hasAttribute('aria-haspopup'))).toHaveLength(6);
     expect(screen.queryByRole('button', { name: 'MI Negeri' })).not.toBeInTheDocument();
   });
   it('memilih kelompok saat pointerdown (kebal swap DOM tabel)', () => {

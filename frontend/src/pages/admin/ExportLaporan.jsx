@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { FilePdf, FileXls, DownloadSimple, Calendar, CheckCircle, Info, SpinnerGap, WarningCircle } from 'phosphor-react';
+import Select from '../../components/shared/Select';
+import { FilePdf, FileXls, DownloadSimple, Users, CheckCircle, Info, SpinnerGap, WarningCircle } from 'phosphor-react';
 import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 import { API_BASE } from '../../lib/api';
@@ -78,19 +79,8 @@ export default function ExportLaporan({ apiBase = '/api/admin', periodeUrl = '/a
 
       <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-5 shadow-card">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black text-charcoal">
-            <Calendar size={14} weight="regular" /> Periode
-          </span>
-          <select value={periode} onChange={(e) => setPeriode(e.target.value)} className="h-9 px-4 rounded-full border-2 border-zinc-200 bg-white text-[13px] font-black text-charcoal min-w-[160px]">
-            <option value="">Pilih periode</option>
-            {periodes.map((p) => (
-              <option key={p.id} value={p.id}>{p.nama} — {p.status}</option>
-            ))}
-          </select>
-          <select value={kelompok} onChange={(e) => setKelompok(e.target.value)} className="h-9 px-4 rounded-full border-2 border-zinc-200 bg-white text-[13px] font-black text-charcoal min-w-[160px]">
-            <option value="">Semua kelompok</option>
-            {KELOMPOKS.map((k) => <option key={k} value={k}>{kelompokLabel(k)}</option>)}
-          </select>
+          <Select variant="hero" label="Periode" aria-label="Periode" value={periode} onChange={setPeriode} options={[{ value: '', label: 'Pilih periode' }, ...periodes.map((p) => ({ value: p.id, label: p.nama, badge: p.status }))]} />
+          <Select variant="hero" icon={Users} label="Kelompok" aria-label="Kelompok" value={kelompok} onChange={setKelompok} options={[{ value: '', label: 'Semua kelompok' }, ...KELOMPOKS.map((k) => ({ value: k, label: kelompokLabel(k) }))]} />
           <span className="inline-flex h-7 px-3 rounded-full bg-zinc-50 border-2 border-zinc-100 text-[11px] font-bold text-pencil">
             {periodeInfo?.status || '-'} • {periode||'-'}
           </span>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Select from '../../components/shared/Select';
 import { Link } from 'react-router-dom';
 import { MagnifyingGlass, X, Trophy, ArrowSquareOut } from 'phosphor-react';
 import { apiFetch } from '../../lib/api';
@@ -141,10 +142,7 @@ export default function MadrasahBinaan({ view = 'binaan' }) {
       </div>
 
       <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-4 flex flex-wrap gap-3">
-        <select value={kelompok} onChange={(e) => setKelompok(e.target.value)} aria-label="Filter kelompok" className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-black text-charcoal">
-          <option value="Semua">Semua kelompok</option>
-          {KELOMPOKS.map((k) => <option key={k} value={k}>{kelompokLabel(k)}</option>)}
-        </select>
+        <Select variant="filter" netral="Semua" aria-label="Filter kelompok" value={kelompok} onChange={setKelompok} options={[{ value: 'Semua', label: 'Semua kelompok' }, ...KELOMPOKS.map((k) => ({ value: k, label: kelompokLabel(k) }))]} />
         <label className="flex-1 min-w-[200px] relative">
           <MagnifyingGlass size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faded" />
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama / NSM / kecamatan..." aria-label="Cari madrasah binaan"

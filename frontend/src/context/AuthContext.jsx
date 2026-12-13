@@ -106,6 +106,22 @@ export function AuthProvider({ children }) {
     return data.user;
   }, [token, persist]);
 
+  const updateProfile = useCallback(async ({ name, email, telepon }) => {
+    const res = await fetch(`${API_BASE}/api/auth/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      credentials: 'include',
+      body: JSON.stringify({ name, email, telepon }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw Object.assign(new Error(data.error || data.message || 'Gagal menyimpan profil'), { code: data.code, status: res.status });
+    }
+    setUser(data.user);
+    persist(token, data.user);
+    return data.user;
+  }, [token, persist]);
+
   const logout = useCallback(async () => {
     try {
       if (token) {
@@ -131,8 +147,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const value = useMemo(() => ({
-    token, user, role, isAuthenticated, loading, login, register, logout, changePassword, setToken, setUser,
-  }), [token, user, role, isAuthenticated, loading, login, register, logout, changePassword]);
+    token, user, role, isAuthenticated, loading, login, register, logout, changePassword, updateProfile, setToken, setUser,
+  }), [token, user, role, isAuthenticated, loading, login, register, logout, changePassword, updateProfile]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

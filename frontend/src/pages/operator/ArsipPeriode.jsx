@@ -26,6 +26,7 @@ export default function ArsipPeriode() {
   const [busyId, setBusyId] = useState(null);
   const [prestasi, setPrestasi] = useState(null); // null = memuat; gagal → [] (timeline saja yang hilang)
   const [detail, setDetail] = useState(null);
+  const [pilihId, setPilihId] = useState(null); // periode terpilih di ArsipRingkasan; null = terbaru
 
   useEffect(() => {
     let ignore = false;
@@ -45,6 +46,8 @@ export default function ArsipPeriode() {
 
   // Periode berjalan tetap di Input Capaian — arsip = status historis (finalisasi/arsip)
   const list = (periodes || []).filter((p) => p.status === 'finalisasi' || p.status === 'arsip');
+  const aktifId = list.some((p) => p.id === pilihId) ? pilihId : list[0]?.id;
+  const prestasiPeriode = (prestasi || []).filter((x) => x.periode.id === aktifId);
   const pg = useClientPage(list, '', OPERATOR_PAGE_SIZE);
 
   async function unduh(p, format) {
@@ -66,8 +69,8 @@ export default function ArsipPeriode() {
           <p className="mt-2 text-[13px] lg:text-[14px] font-medium text-pencil max-w-[60ch]">Capaian madrasah pada periode penilaian sebelumnya. Data hanya dibaca, tidak bisa diubah.</p>
         </div>
 
-        {list.length > 0 && <ArsipRingkasan key={list[0].id} periodes={list} />}
-        {prestasi?.length > 0 && <PrestasiTimeline items={prestasi} onOpen={setDetail} onOpenPeriode={(id) => setOpen(list.find((p) => p.id === id) || null)} />}
+        {list.length > 0 && <ArsipRingkasan key={list[0].id} periodes={list} onPilih={setPilihId} />}
+        {prestasiPeriode.length > 0 && <PrestasiTimeline items={prestasiPeriode} onOpen={setDetail} onOpenPeriode={(id) => setOpen(list.find((p) => p.id === id) || null)} />}
 
         <div className="rounded-[20px] border-2 border-zinc-200 bg-white shadow-card overflow-hidden">
           {error ? (

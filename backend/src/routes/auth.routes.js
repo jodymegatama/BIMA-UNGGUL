@@ -58,4 +58,11 @@ router.post('/logout', authMiddleware, authController.logout);
  */
 router.post('/change-password', authMiddleware, changePasswordLimiter, authController.changePassword);
 
+/**
+ * PATCH /api/auth/profile
+ * Ubah nama, email, dan telepon akun sendiri
+ * Protected: requires access token
+ */
+router.patch('/profile', authMiddleware, authController.updateProfile);
+
 export default router;
