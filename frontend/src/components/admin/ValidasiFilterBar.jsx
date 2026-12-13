@@ -1,4 +1,5 @@
 import { Funnel, MagnifyingGlass } from 'phosphor-react';
+import Select from '../shared/Select';
 import { INDIKATORS, KELOMPOKS, kelompokLabel } from '../../constants/indikator';
 
 const statusOptions = ['Semua', 'Menunggu', 'Disetujui', 'Ditolak', 'Draft'];
@@ -12,25 +13,11 @@ export default function ValidasiFilterBar({ filters, onChange, periodes = [] }) 
   return (
     <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-4 shadow-card">
       <div className="flex flex-wrap gap-3">
-        <select aria-label="Filter status" value={filters.status} onChange={(e) => set('status', e.target.value)} className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-black text-charcoal hover:border-zinc-300 transition">
-          {statusOptions.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
+        <Select variant="filter" netral="Semua" aria-label="Filter status" value={filters.status} onChange={(v) => set('status', v)} options={statusOptions.map((s) => ({ value: s, label: s }))} />
 
-        <select aria-label="Filter indikator" value={filters.indikator} onChange={(e) => set('indikator', e.target.value)} className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-bold text-charcoal hover:border-zinc-300 transition">
-          <option value="Semua">Semua Indikator</option>
-          {INDIKATORS.map((ind) => (
-            <option key={ind.kode} value={ind.kode}>{ind.nama}</option>
-          ))}
-        </select>
+        <Select variant="filter" netral="Semua" aria-label="Filter indikator" value={filters.indikator} onChange={(v) => set('indikator', v)} options={[{ value: 'Semua', label: 'Semua Indikator' }, ...INDIKATORS.map((ind) => ({ value: ind.kode, label: ind.nama }))]} />
 
-        <select aria-label="Filter periode" value={filters.periode} onChange={(e) => set('periode', e.target.value)} className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-bold text-charcoal hover:border-zinc-300 transition">
-          <option value="Semua">Semua Periode</option>
-          {periodes.map((p) => (
-            <option key={p.id} value={String(p.id)}>{p.namaPeriode}</option>
-          ))}
-        </select>
+        <Select variant="filter" netral="Semua" aria-label="Filter periode" value={filters.periode} onChange={(v) => set('periode', v)} options={[{ value: 'Semua', label: 'Semua Periode' }, ...periodes.map((p) => ({ value: String(p.id), label: p.namaPeriode }))]} />
 
         <div className="relative flex-1 min-w-[200px]">
           <MagnifyingGlass size={16} weight="regular" color="#afafaf" className="absolute left-3 top-1/2 -translate-y-1/2" />

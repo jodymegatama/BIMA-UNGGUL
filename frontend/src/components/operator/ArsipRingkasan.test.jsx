@@ -11,7 +11,8 @@ describe('ArsipRingkasan', () => {
     render(<ArsipRingkasan periodes={[A, B]} />);
     expect(screen.getByText('Menunggu finalisasi periode')).toBeInTheDocument();
     expect(screen.getByText('Bobot periode belum tersedia')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: '2024/2025' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Periode' }));
+    fireEvent.click(screen.getByRole('option', { name: /2024\/2025/ }));
     expect(screen.getByText('#3')).toBeInTheDocument();
     expect(screen.getByText('dari 24 madrasah MI')).toBeInTheDocument();
     expect(screen.getByText('58')).toBeInTheDocument();

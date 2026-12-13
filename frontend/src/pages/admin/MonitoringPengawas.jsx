@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import Select from '../../components/shared/Select';
 import { Link } from 'react-router-dom';
 import { WarningCircle, MagnifyingGlass } from 'phosphor-react';
 import { apiFetch } from '../../lib/api';
@@ -55,12 +56,7 @@ export default function MonitoringPengawas() {
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama / NIP..." aria-label="Cari pengawas"
             className="w-full h-9 pl-8 pr-4 rounded-full border-2 border-zinc-200 bg-white text-[13px] font-medium text-charcoal placeholder:text-faded focus:outline-none focus:border-ink" />
         </label>
-        <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Urutkan" className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-black text-charcoal">
-          <option value="menunggu">Antrean terbanyak</option>
-          <option value="tertua">Antrean tertua</option>
-          <option value="aktivitas">Paling tidak aktif</option>
-          <option value="nama">Nama</option>
-        </select>
+        <Select variant="filter" netral="menunggu" aria-label="Urutkan" value={sort} onChange={setSort} options={[{ value: 'menunggu', label: 'Antrean terbanyak' }, { value: 'tertua', label: 'Antrean tertua' }, { value: 'aktivitas', label: 'Paling tidak aktif' }, { value: 'nama', label: 'Nama' }]} />
       </div>
 
       <div className="rounded-[16px] border-2 border-zinc-200 bg-white overflow-hidden shadow-card">

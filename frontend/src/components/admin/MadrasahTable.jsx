@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import Select from '../shared/Select';
 import { MagnifyingGlass, PlusCircle, PencilSimple, Trash, SpinnerGap, WarningCircle, Power, Hash } from 'phosphor-react';
 import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
@@ -136,24 +137,8 @@ export default function MadrasahTable() {
             </button>
           ))}
         </div>
-        <select
-          aria-label="Filter kelompok"
-          value={kelompok}
-          onChange={(e) => { setKelompok(e.target.value); setPage(1); }}
-          className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-bold text-charcoal focus:outline-none focus:border-ink"
-        >
-          <option value="">Semua kelompok</option>
-          {KELOMPOKS.map((k) => <option key={k} value={k}>{kelompokLabel(k)}</option>)}
-        </select>
-        <select
-          aria-label="Filter pengawas"
-          value={pengawasFilter}
-          onChange={(e) => { setPengawasFilter(e.target.value); setPage(1); }}
-          className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-bold text-charcoal focus:outline-none focus:border-ink"
-        >
-          <option value="">Semua pengawas</option>
-          <option value="none">Tanpa pengawas</option>
-        </select>
+        <Select variant="filter" aria-label="Filter kelompok" value={kelompok} onChange={(v) => { setKelompok(v); setPage(1); }} options={[{ value: '', label: 'Semua kelompok' }, ...KELOMPOKS.map((k) => ({ value: k, label: kelompokLabel(k) }))]} />
+        <Select variant="filter" aria-label="Filter pengawas" value={pengawasFilter} onChange={(v) => { setPengawasFilter(v); setPage(1); }} options={[{ value: '', label: 'Semua pengawas' }, { value: 'none', label: 'Tanpa pengawas' }]} />
         <div className="relative flex-1 min-w-[180px] max-w-[300px]">
           <MagnifyingGlass size={16} weight="regular" color="#afafaf" className="absolute left-3 top-1/2 -translate-y-1/2" />
           <input

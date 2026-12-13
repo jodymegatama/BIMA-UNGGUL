@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { FloppyDisk, PaperPlaneTilt, SpinnerGap, WarningCircle, Lock, ClipboardText, Lightbulb, CheckCircle } from 'phosphor-react';
 import Modal from '../shared/Modal';
 import CapaianFields from './CapaianFields';
+import Select from '../shared/Select';
 import { SkorSimulasiForm } from './SkorSimulasi';
 import { ICONS } from './CapaianDetailModal';
 import { emptyRowFor, fieldKeysFor, validateRow, buildPayload } from '../../constants/indikator';
@@ -180,15 +181,12 @@ export default function CapaianFormModal({ open, onClose, row = null, indikators
             <label htmlFor="capaian-indikator" className="block text-[11px] font-black tracking-wide text-charcoal uppercase">
               Indikator <span className="text-red-600">*</span>
             </label>
-            <select
-              id="capaian-indikator"
-              value={kode}
-              onChange={(e) => changeKode(e.target.value)}
-              className="mt-1.5 w-full h-10 px-3 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:border-eager focus:ring-2 focus:ring-eager/20"
-            >
-              <option value="">Pilih indikator…</option>
-              {indikators.map((i, idx) => <option key={i.kode} value={i.kode}>{String(idx + 1).padStart(2, '0')} — {i.nama}</option>)}
-            </select>
+            <div className="mt-1.5">
+              <Select
+                variant="field" id="capaian-indikator" value={kode} onChange={changeKode} placeholder="Pilih indikator…"
+                options={indikators.map((i, idx) => ({ value: i.kode, label: `${String(idx + 1).padStart(2, '0')} — ${i.nama}` }))}
+              />
+            </div>
           </div>
         )}
 

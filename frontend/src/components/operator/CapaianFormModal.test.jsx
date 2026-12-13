@@ -49,7 +49,8 @@ describe('CapaianFormModal', () => {
   it('tanpa defaultKode operator memilih indikator dulu', () => {
     setup({ defaultKode: null });
     expect(screen.queryByLabelText(/Nama Giat Inovatif/)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Indikator/), { target: { value: 'giat_inovatif' } });
+    fireEvent.click(screen.getByLabelText(/Indikator/));
+    fireEvent.click(screen.getByRole('option', { name: /Giat Inovatif/i }));
     expect(screen.getByLabelText(/Nama Giat Inovatif/)).toBeInTheDocument();
   });
 

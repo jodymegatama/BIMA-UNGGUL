@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import Select from '../../components/shared/Select';
 import { useOutletContext } from 'react-router-dom';
 import { CheckCircle, XCircle, ArrowCounterClockwise, Eye, WarningCircle, Link as LinkIcon } from 'phosphor-react';
 import StatusBadge from '../../components/shared/StatusBadge';
@@ -421,17 +422,7 @@ export default function AntreanValidasi({ apiBase = '/api/admin', initialTab = '
       ) : (
         <>
           <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-4 flex flex-wrap gap-3 shadow-card">
-            <select
-              aria-label="Filter status permintaan hapus"
-              value={deleteFilter.status}
-              onChange={(e) => handleDeleteFilterChange((s) => ({ ...s, status: e.target.value }))}
-              className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-black text-charcoal"
-            >
-              <option value="Semua">Semua Status</option>
-              <option value="Menunggu Persetujuan">Menunggu</option>
-              <option value="Disetujui">Disetujui</option>
-              <option value="Ditolak">Ditolak</option>
-            </select>
+            <Select variant="filter" netral="Semua" aria-label="Filter status permintaan hapus" value={deleteFilter.status} onChange={(v) => handleDeleteFilterChange((s) => ({ ...s, status: v }))} options={[{ value: 'Semua', label: 'Semua Status' }, { value: 'Menunggu Persetujuan', label: 'Menunggu' }, { value: 'Disetujui', label: 'Disetujui' }, { value: 'Ditolak', label: 'Ditolak' }]} />
             <input
               id="hapus-filter-search"
               name="hapus-filter-search"

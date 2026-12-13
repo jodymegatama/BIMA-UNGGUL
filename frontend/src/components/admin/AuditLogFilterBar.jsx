@@ -1,4 +1,5 @@
 import { Funnel, MagnifyingGlass } from 'phosphor-react';
+import Select from '../shared/Select';
 
 const aksiOptions = [
   'Semua',
@@ -27,18 +28,9 @@ export default function AuditLogFilterBar({ filters, onChange, users = [] }) {
   return (
     <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-4 shadow-card">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <select value={filters.user} onChange={(e) => set('user', e.target.value)} className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-bold text-charcoal">
-          <option value="Semua">Semua User</option>
-          {users.map((u) => (
-            <option key={u} value={u}>{u}</option>
-          ))}
-        </select>
+        <Select variant="filter" netral="Semua" aria-label="Filter user" value={filters.user} onChange={(v) => set('user', v)} options={[{ value: 'Semua', label: 'Semua User' }, ...users.map((u) => ({ value: u, label: u }))]} />
 
-        <select value={filters.aksi} onChange={(e) => set('aksi', e.target.value)} className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-bold text-charcoal">
-          {aksiOptions.map((a) => (
-            <option key={a} value={a}>{a}</option>
-          ))}
-        </select>
+        <Select variant="filter" netral="Semua" aria-label="Filter aksi" value={filters.aksi} onChange={(v) => set('aksi', v)} options={aksiOptions.map((a) => ({ value: a, label: a }))} />
 
         <input id="audit-from" name="audit-from" type="date" aria-label="Tanggal mulai" value={filters.from} onChange={(e) => set('from', e.target.value)} className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-bold text-charcoal" />
         <input id="audit-to" name="audit-to" type="date" aria-label="Tanggal selesai" value={filters.to} onChange={(e) => set('to', e.target.value)} className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-bold text-charcoal" />

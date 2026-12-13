@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import Select from '../../components/shared/Select';
 import { apiFetch } from '../../lib/api';
 import { kelompokLabel } from '../../constants/indikator';
 import Pagination, { PAGE_SIZE, NO_CELL } from '../../components/shared/Pagination';
@@ -39,12 +40,7 @@ export default function RiwayatValidasi() {
       </div>
 
       <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-4">
-        <select value={aksi} onChange={(e) => { setAksi(e.target.value); setPage(1); }} aria-label="Filter aksi" className="h-9 px-3 rounded-full border-2 border-zinc-200 bg-white text-[12px] font-black text-charcoal">
-          <option value="">Semua aksi</option>
-          <option value="approve">Disetujui</option>
-          <option value="reject">Ditolak</option>
-          <option value="revoke">Dicabut</option>
-        </select>
+        <Select variant="filter" aria-label="Filter aksi" value={aksi} onChange={(v) => { setAksi(v); setPage(1); }} options={[{ value: '', label: 'Semua aksi' }, { value: 'approve', label: 'Disetujui' }, { value: 'reject', label: 'Ditolak' }, { value: 'revoke', label: 'Dicabut' }]} />
       </div>
 
       {err && <div className="rounded-[12px] bg-red-50 border-2 border-red-200 text-red-900 px-4 py-3 text-[13px] font-bold">{err}</div>}

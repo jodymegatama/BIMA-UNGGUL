@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Medal, ChartLineUp, CheckCircle, Star } from 'phosphor-react';
 import { ICONS } from './CapaianDetailModal';
 import { STATUS_LABEL } from '../../lib/periode';
+import Select from '../shared/Select';
 
 const CARD = 'rounded-[16px] border-2 border-zinc-200 bg-white p-4 shadow-card';
 
@@ -31,12 +32,13 @@ export default function ArsipRingkasan({ periodes }) {
 
   return (
     <section aria-label="Ringkasan periode" className="space-y-3">
-      <div role="group" aria-label="Pilih periode" className="flex flex-wrap items-center gap-1.5">
-        {periodes.map((x) => (
-          <button key={x.id} type="button" aria-pressed={x.id === p.id} onClick={() => setPilih(x.id)} className={`h-8 px-3.5 rounded-full border-2 text-[12px] font-black transition ${x.id === p.id ? 'bg-eager border-eager-dark text-white' : 'bg-white border-zinc-200 text-pencil hover:border-charcoal'}`}>{x.namaPeriode}</button>
-        ))}
-        <span className="text-[11px] font-bold text-faded ml-1">{STATUS_LABEL[p.status] || p.status}</span>
-      </div>
+      <Select
+        variant="hero" label="Periode" aria-label="Periode" value={p.id} onChange={setPilih}
+        options={periodes.map((x) => ({
+          value: x.id, label: x.namaPeriode, badge: STATUS_LABEL[x.status] || x.status,
+          hint: `${x.ranking ? `Peringkat #${x.ranking.rank} • ` : ''}${x.skor == null ? 'Skor belum tersedia' : `Skor ${x.skor}`} • ${x.disetujui} disetujui`,
+        }))}
+      />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Stat
           icon={Medal} tile="bg-amber-50 text-amber-600" label="Peringkat"

@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import { toast } from 'sonner';
-import { Plus, CaretDown, PaperPlaneTilt, Buildings, Info, SpinnerGap, Stack, Lock, MagnifyingGlass, WarningCircle, FileText, Clock, CheckCircle, XCircle, ArrowClockwise } from 'phosphor-react';
+import { Plus, PaperPlaneTilt, Buildings, Info, SpinnerGap, Stack, Lock, MagnifyingGlass, WarningCircle, FileText, Clock, CheckCircle, XCircle, ArrowClockwise } from 'phosphor-react';
 import { TAHAP_INFO, isHasilFinal } from '../../lib/periode';
 import IndikatorTabs from '../../components/operator/IndikatorTabs';
 import CapaianTable from '../../components/operator/CapaianTable';
@@ -11,6 +11,7 @@ import CapaianDetailModal from '../../components/operator/CapaianDetailModal';
 import KirimConfirmModal from '../../components/operator/KirimConfirmModal';
 import DeleteDraftModal from '../../components/operator/DeleteDraftModal';
 import DeleteRequestModal from '../../components/operator/DeleteRequestModal';
+import Select from '../../components/shared/Select';
 import CutoffCard from '../../components/operator/CutoffCard';
 import SkorCard from '../../components/operator/SkorCard';
 import Pagination, { useClientPage, OPERATOR_PAGE_SIZE } from '../../components/shared/Pagination';
@@ -307,19 +308,10 @@ export default function InputCapaian() {
               className="w-full h-11 pl-10 pr-3 rounded-[12px] border-2 border-zinc-200 bg-zinc-50 text-[13px] font-medium text-charcoal placeholder:text-faded focus:outline-none focus:bg-white focus:border-eager focus:ring-2 focus:ring-eager/20"
             />
           </div>
-          <label className="relative inline-flex items-center h-11 pl-3.5 pr-9 rounded-[12px] border-2 border-zinc-200 bg-white text-[13px] font-medium text-pencil focus-within:border-eager">
-            Status
-            <select
-              aria-label="Filter status"
-              value={statusFilter || ''}
-              onChange={(e) => setStatusFilter(e.target.value || null)}
-              className="appearance-none bg-transparent pl-2 font-black text-charcoal focus:outline-none cursor-pointer"
-            >
-              <option value="">Semua</option>
-              {STATUS_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-            <CaretDown size={14} weight="bold" className="absolute right-3 pointer-events-none text-charcoal" />
-          </label>
+          <Select
+            variant="filter" size="lg" aria-label="Filter status" value={statusFilter || ''} onChange={(v) => setStatusFilter(v || null)}
+            options={[{ value: '', label: 'Semua status' }, ...STATUS_OPTIONS.map((x) => ({ value: x, label: x }))]}
+          />
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <button
               type="button"
