@@ -215,6 +215,7 @@ export async function login(req, res) {
       nip: user.nip || null,
       name: user.name,
       email: user.email || null,
+      telepon: user.telepon || null,
       nsm: user.madrasah?.nsm || null,
       namaMadrasah: user.madrasah?.namaMadrasah || null,
       role: user.role,
@@ -269,6 +270,58 @@ export async function changePassword(req, res) {
       nip: user.nip || null,
       name: user.name,
       email: user.email || null,
+      telepon: user.telepon || null,
+      nsm: user.madrasah?.nsm || null,
+      namaMadrasah: user.madrasah?.namaMadrasah || null,
+      role: user.role,
+      madrasahId: user.madrasahId,
+      mustChangePassword: user.mustChangePassword,
+    },
+  });
+}
+
+/**
+ * PATCH /api/auth/profile
+ * Body: { name, email, telepon } — user mengubah data kontak akunnya sendiri.
+ * Email hanya kontak (login pakai NSM/NIP), jadi tidak mencabut sesi.
+ */
+export async function updateProfile(req, res) {
+  const { name, email, telepon } = req.body || {};
+  if (typeof name !== 'string' || (email != null && typeof email !== 'string') || (telepon != null && typeof telepon !== 'string')) {
+    return res.status(400).json({ error: 'name, email, dan telepon harus berupa teks', code: 'INVALID_INPUT' });
+  }
+  const nameClean = name.trim().replace(/\s+/g, ' ');
+  if (nameClean.length < 3 || nameClean.length > 100) {
+    return res.status(400).json({ error: 'Nama 3-100 karakter', code: 'INVALID_NAME' });
+  }
+  const emailValidation = await authService.validateEmail(email, req.user.userId);
+  if (!emailValidation.valid) {
+    return res.status(400).json({
+      error: emailValidation.error,
+      code: emailValidation.error === 'Email sudah terdaftar' ? 'DUPLICATE_EMAIL' : 'INVALID_EMAIL',
+    });
+  }
+  const teleponClean = String(telepon || '').replace(/[\s-]/g, '');
+  if (teleponClean && !/^[0-9+]{10,15}$/.test(teleponClean)) {
+    return res.status(400).json({ error: 'Format telepon 10-15 digit', code: 'INVALID_TELEPON' });
+  }
+
+  const user = await prisma.user.update({
+    where: { id: req.user.userId },
+    data: { name: nameClean, email: emailValidation.email, telepon: teleponClean || null },
+    include: { madrasah: { select: { nsm: true, namaMadrasah: true } } },
+  });
+  await prisma.auditLog.create({
+    data: { userId: user.id, action: 'update_profile', entity: 'User', entityId: String(user.id), ipAddress: req.ip },
+  });
+
+  res.status(200).json({
+    user: {
+      id: user.id,
+      nip: user.nip || null,
+      name: user.name,
+      email: user.email || null,
+      telepon: user.telepon || null,
       nsm: user.madrasah?.nsm || null,
       namaMadrasah: user.madrasah?.namaMadrasah || null,
       role: user.role,
@@ -328,6 +381,7 @@ export async function refresh(req, res) {
       nip: user.nip || null,
       name: user.name,
       email: user.email || null,
+      telepon: user.telepon || null,
       nsm: user.madrasah?.nsm || null,
       namaMadrasah: user.madrasah?.namaMadrasah || null,
       role: user.role,
