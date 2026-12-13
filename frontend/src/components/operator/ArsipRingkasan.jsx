@@ -23,7 +23,7 @@ function Stat({ icon: Icon, tile, label, value, sub, title }) {
  * ArsipRingkasan — pemilih periode + 4 kartu stat untuk periode terpilih.
  * Data tak tersedia tetap tampil sebagai "-" dengan keterangan (kartu tidak pernah hilang).
  */
-export default function ArsipRingkasan({ periodes }) {
+export default function ArsipRingkasan({ periodes, onPilih }) {
   const [pilih, setPilih] = useState(periodes[0]?.id);
   const p = periodes.find((x) => x.id === pilih) || periodes[0];
   if (!p) return null;
@@ -33,7 +33,7 @@ export default function ArsipRingkasan({ periodes }) {
   return (
     <section aria-label="Ringkasan periode" className="space-y-3">
       <Select
-        variant="hero" label="Periode" aria-label="Periode" value={p.id} onChange={setPilih}
+        variant="hero" label="Periode" aria-label="Periode" value={p.id} onChange={(v) => { setPilih(v); onPilih?.(v); }}
         options={periodes.map((x) => ({
           value: x.id, label: x.namaPeriode, badge: STATUS_LABEL[x.status] || x.status,
           hint: `${x.ranking ? `Peringkat #${x.ranking.rank} • ` : ''}${x.skor == null ? 'Skor belum tersedia' : `Skor ${x.skor}`} • ${x.disetujui} disetujui`,
