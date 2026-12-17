@@ -1,4 +1,30 @@
-import { Lock, PencilSimple } from 'phosphor-react';
+import { Lock, PencilSimple, Calculator } from 'phosphor-react';
+import { simulasiBobot } from '../../lib/simulasiBobot';
+
+const fmt = (n) => String(Math.round(n * 100) / 100);
+
+// Skor yang didapat madrasah bila bobot yang sedang diketik diterapkan.
+function SimulasiBobot({ item }) {
+  const { status, baris } = simulasiBobot(item);
+  return (
+    <div className="mt-3 rounded-[12px] bg-story/60 border-2 border-[#b8eb8a] p-3">
+      <div className="text-[11px] font-black tracking-wide text-eager-dark uppercase flex items-center gap-1">
+        <Calculator size={12} weight="bold" /> Simulasi skor
+      </div>
+      {status === 'belum' && <div className="text-[11px] font-medium text-pencil mt-1">Isi bobot untuk melihat simulasi.</div>}
+      {status === 'nonaktif' && <div className="text-[11px] font-bold text-pencil mt-1">Bobot 0 — indikator nonaktif, tidak menambah skor.</div>}
+      {status === 'ok' && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {baris.map((b) => (
+            <span key={b.label} className="h-6 px-2 rounded-full bg-white border-2 border-[#b8eb8a] text-[11px] font-black text-charcoal inline-flex items-center gap-1 tabular-nums">
+              {b.label} <span className="text-eager-dark">= {fmt(b.skor)}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const labelMap = {
   diklat: 'Diklat',
@@ -61,7 +87,7 @@ export default function BobotIndikatorForm({ data, onChange, locked }) {
                     className={`mt-1.5 w-full max-w-[220px] h-10 px-3 rounded-[12px] border-2 bg-white text-[13px] font-bold text-charcoal focus:outline-none focus:ring-2 ${locked ? 'border-zinc-200 bg-zinc-50 cursor-not-allowed' : 'border-zinc-200 focus:border-eager focus:ring-eager/20'}`}
                     placeholder="10"
                   />
-                  <div className="text-[11px] font-medium text-faded mt-1">Contoh: 10 poin per capaian disetujui • 0 = indikator nonaktif</div>
+                  <SimulasiBobot item={item} />
                 </div>
               )}
               {tipe === 'persentase' && (
@@ -83,7 +109,7 @@ export default function BobotIndikatorForm({ data, onChange, locked }) {
                     />
                     <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-black text-faded">× %</span>
                   </div>
-                  <div className="text-[11px] font-medium text-faded mt-1">Mis. 0.5 × persentase siswa &gt;85 • 0 = indikator nonaktif</div>
+                  <SimulasiBobot item={item} />
                 </div>
               )}
               {tipe === 'per_tingkat' && (
@@ -110,15 +136,10 @@ export default function BobotIndikatorForm({ data, onChange, locked }) {
                           onChange={(e) => update(item.kode, t.k, e.target.value)}
                           className={`mt-1 w-full h-8 px-2 rounded-full border-2 bg-white text-center text-[12px] font-black text-charcoal focus:outline-none focus:ring-2 ${locked ? 'border-zinc-200 bg-zinc-50 cursor-not-allowed' : 'border-zinc-200 focus:border-eager focus:ring-eager/20'}`}
                         />
-                        <div className="text-[10px] font-bold text-faded mt-1">{item[t.k] ?? 0}x</div>
                       </div>
                     ))}
                   </div>
-                  <div className="mt-2 flex gap-1.5">
-                    <span className="h-6 px-2 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black">Kab 1x</span>
-                    <span className="h-6 px-2 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black">Prov 2x</span>
-                    <span className="h-6 px-2 rounded-full bg-eager text-white border-2 border-eager-dark text-[11px] font-black">Nasional 3x</span>
-                  </div>
+                  <SimulasiBobot item={item} />
                 </div>
               )}
               {tipe === 'per_jenjang' && (
@@ -148,11 +169,7 @@ export default function BobotIndikatorForm({ data, onChange, locked }) {
                       </div>
                     ))}
                   </div>
-                  <div className="mt-2 flex gap-1.5">
-                    <span className="flex-1 h-7 rounded-full bg-white border-2 border-zinc-200 flex items-center justify-center text-[11px] font-black">S1</span>
-                    <span className="flex-1 h-7 rounded-full bg-white border-2 border-zinc-200 flex items-center justify-center text-[11px] font-black">S2 x1.5</span>
-                    <span className="flex-1 h-7 rounded-full bg-eager text-white border-2 border-eager-dark flex items-center justify-center text-[11px] font-black">S3 x2</span>
-                  </div>
+                  <SimulasiBobot item={item} />
                 </div>
               )}
             </div>
