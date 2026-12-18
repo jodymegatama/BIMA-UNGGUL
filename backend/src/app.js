@@ -23,16 +23,7 @@ app.set('trust proxy', 1);
 // 1. Security Headers (Helmet)
 app.use(helmet());
 
-// 2. Rate Limiting (Brute-force protection for /api/auth/login)
-const loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 5, // maks 5 percobaan GAGAL per window per IP
-  skipSuccessfulRequests: true, // login sukses tidak dihitung — hanya gagal
-  message: { error: 'Terlalu banyak percobaan login. Coba lagi dalam 15 menit.' },
-  standardHeaders: true,
-  legacyHeaders: false,
-});
-
+// 2. Rate Limiting — login sengaja TIDAK dibatasi (permintaan pemilik).
 // Pendaftaran publik: setiap daftar membuat akun menunggu + notifikasi ke semua admin,
 // jadi dibatasi per IP agar tidak bisa dibanjiri. 10/jam memberi ruang beberapa
 // operator mendaftar dari jaringan kantor/sekolah yang sama.
@@ -69,8 +60,7 @@ app.use((req, _res, next) => {
 });
 app.use(cookieParser());
 
-// 4. Routes — loginLimiter WAJIB sebelum authRoutes (middleware dieksekusi berurutan)
-app.use('/api/auth/login', loginLimiter);
+// 4. Routes
 app.use('/api/auth/register', registerLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/operator', operatorRoutes);
