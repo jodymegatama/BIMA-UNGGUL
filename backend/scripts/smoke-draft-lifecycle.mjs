@@ -22,8 +22,8 @@ async function main() {
     method: 'POST',
     headers: { ...auth, 'Content-Type': 'application/json' },
     body: JSON.stringify({ items: [
-      { namaKegiatan: 'Lifecycle A', institusi: 'BDK', namaPeserta: 'T1', statusPegawai: 'asn', linkBukti: 'https://x.co/a' },
-      { namaKegiatan: 'Lifecycle B', institusi: 'BDK', namaPeserta: 'T2', statusPegawai: 'non_asn', linkBukti: 'https://x.co/b' },
+      { namaKegiatan: 'Lifecycle A', institusi: 'BDK', namaPeserta: 'T1', statusPegawai: 'asn', jp: 20, linkBukti: 'https://x.co/a' },
+      { namaKegiatan: 'Lifecycle B', institusi: 'BDK', namaPeserta: 'T2', statusPegawai: 'non_asn', jp: 20, linkBukti: 'https://x.co/b' },
     ] }),
   });
   const mkJ = await mk.json();

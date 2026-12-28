@@ -46,11 +46,11 @@ export default function MetodeSection() {
               <div className="grid grid-cols-3 divide-x-2 divide-zinc-100 border-t-2 border-zinc-100 bg-zinc-50/60">
                 <div className="p-4 text-center">
                   <div className="text-[12px] font-black text-charcoal">per capaian</div>
-                  <div className="text-[11px] font-bold text-pencil mt-1">Diklat, penghargaan individu, giat inovatif</div>
+                  <div className="text-[11px] font-bold text-pencil mt-1">Diklat, lanjutan unggulan, giat inovatif</div>
                 </div>
                 <div className="p-4 text-center">
                   <div className="text-[12px] font-black text-charcoal">per tingkat</div>
-                  <div className="text-[11px] font-bold text-pencil mt-1">Institusi dan prestasi siswa</div>
+                  <div className="text-[11px] font-bold text-pencil mt-1">Penghargaan individu, institusi, dan prestasi siswa</div>
                 </div>
                 <div className="p-4 text-center">
                   <div className="text-[12px] font-black text-charcoal">persentase</div>

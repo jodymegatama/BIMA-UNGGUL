@@ -3,9 +3,10 @@ import { FloppyDisk, PaperPlaneTilt, SpinnerGap, WarningCircle, Lock, ClipboardT
 import Modal from '../shared/Modal';
 import CapaianFields from './CapaianFields';
 import Select from '../shared/Select';
+import KriteriaIndikator from '../shared/KriteriaIndikator';
 import { SkorSimulasiForm } from './SkorSimulasi';
 import { ICONS } from './CapaianDetailModal';
-import { emptyRowFor, fieldKeysFor, validateRow, buildPayload } from '../../constants/indikator';
+import { emptyRowFor, fieldKeysFor, validateRow, buildPayload, nomorIndikator } from '../../constants/indikator';
 import { serverFieldErrors } from '../../lib/capaianRows';
 
 const TIPS = [
@@ -64,7 +65,6 @@ export default function CapaianFormModal({ open, onClose, row = null, indikators
 
   const ind = indikators.find((i) => i.kode === kode);
   const TitleIcon = ICONS[kode] || ClipboardText; // ikon indikator terpilih, sama dengan modal detail
-  const indNo = indikators.findIndex((i) => i.kode === kode) + 1;
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const kodeLocked = isEdit || !!defaultKode;
 
@@ -157,7 +157,7 @@ export default function CapaianFormModal({ open, onClose, row = null, indikators
       onClose={requestClose}
       dismissible={!busy}
       size="lg"
-      eyebrow={ind ? `Indikator ${String(indNo).padStart(2, '0')} · ${ind.short || ind.nama}` : 'Indikator belum dipilih'}
+      eyebrow={ind ? `Indikator ${nomorIndikator(kode)} · ${ind.short || ind.nama}` : 'Indikator belum dipilih'}
       title={isEdit ? 'Edit Capaian' : 'Tambah Capaian'}
       subtitle={ind ? ind.nama : 'Pilih indikator lalu lengkapi isian.'}
       icon={(
@@ -184,11 +184,13 @@ export default function CapaianFormModal({ open, onClose, row = null, indikators
             <div className="mt-1.5">
               <Select
                 variant="field" id="capaian-indikator" value={kode} onChange={changeKode} placeholder="Pilih indikator…"
-                options={indikators.map((i, idx) => ({ value: i.kode, label: `${String(idx + 1).padStart(2, '0')} — ${i.nama}` }))}
+                options={indikators.map((i) => ({ value: i.kode, label: `${nomorIndikator(i.kode)} — ${i.nama}` }))}
               />
             </div>
           </div>
         )}
+
+        {kode && <KriteriaIndikator kode={kode} apiBase="/api/operator" />}
 
         {kode && (
           <CapaianFields values={values} indikatorKode={kode} errors={errors} onChange={onField} idPrefix={`capaian-${row?.id ?? 'baru'}`} />

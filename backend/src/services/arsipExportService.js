@@ -6,7 +6,7 @@ import PDFDocument from 'pdfkit';
 import ExcelJS from 'exceljs';
 
 const STATUS = { draft: 'Draft', menunggu: 'Menunggu', disetujui: 'Disetujui', ditolak: 'Ditolak' };
-const TINGKAT = { kabupaten: 'Kabupaten', provinsi: 'Provinsi', nasional: 'Nasional', internasional: 'Internasional' };
+const TINGKAT = { kecamatan: 'Kecamatan', kabupaten: 'Kabupaten', provinsi: 'Provinsi', nasional: 'Nasional', internasional: 'Internasional' };
 const PEGAWAI = { asn: 'ASN', non_asn: 'non-ASN' };
 const NAVY = '#1e3a8a';
 
@@ -18,8 +18,10 @@ export function ringkasan(r) {
   if (r.namaPeserta) parts.push(r.namaPeserta);
   if (r.statusPegawai) parts.push(PEGAWAI[r.statusPegawai] || r.statusPegawai);
   if (r.tingkatWilayah) parts.push(TINGKAT[r.tingkatWilayah] || r.tingkatWilayah);
+  if (r.jp != null) parts.push(`${r.jp} JP`);
+  if (r.akreditasi) parts.push('Akreditasi A');
   if (r.jenjangPendidikan) parts.push(String(r.jenjangPendidikan).toUpperCase());
-  if (r.jumlah != null) parts.push(`Jumlah ASN: ${r.jumlah}`);
+  if (r.jumlah != null) parts.push(`Jumlah Pendidik dan Tenaga Kependidikan Lulus Jenjang Lanjutan: ${r.jumlah}`);
   if (r.pembilang != null && r.penyebut != null) {
     const pct = r.penyebut > 0 ? ((r.pembilang / r.penyebut) * 100).toFixed(1).replace(/\.0$/, '') : '0';
     parts.push(`${r.pembilang} dari ${r.penyebut} = ${pct}%`);

@@ -7,8 +7,18 @@ import { TX_OPTS } from '../config/transaction.js';
 import { HttpError } from '../utils/httpError.js';
 import { recordAuditLog } from './auditService.js';
 
-import { deriveStatus } from './periodService.js';
+import { deriveStatus, resolvePeriodeTerkini } from './periodService.js';
 import { GURU_BERSERTIFIKASI, sortIndikators } from './indikatorService.js';
+
+/** Bobot periode terkini, baca saja — untuk panel kriteria operator & pengawas. */
+export async function bobotKriteria() {
+  const periode = await resolvePeriodeTerkini();
+  if (!periode) return { data: [] };
+  const rows = await prisma.bobotIndikator.findMany({ where: { periodeId: periode.id }, include: { indikator: { select: { slug: true, tipeFormula: true } } } });
+  return {
+    data: rows.map((r) => ({ slug: r.indikator.slug, tipeFormula: r.indikator.tipeFormula, nilaiBobot: r.nilaiBobot, bobotTingkatWilayah: r.bobotTingkatWilayah, bobotJenjang: r.bobotJenjang })),
+  };
+}
 
 export async function listBobot({ periodeId }) {
   if (!periodeId) throw new HttpError(400, 'MISSING_PERIODE', 'periodeId wajib');
@@ -98,7 +108,7 @@ export async function updateBobot({ periodeId, bobots }, { userId, ip }) {
       }
       if (b.bobotTingkatWilayah !== undefined) {
         if (b.bobotTingkatWilayah !== null) {
-          for (const k of ['kabupaten','provinsi','nasional','internasional']) {
+          for (const k of ['kecamatan','kabupaten','provinsi','nasional','internasional']) {
             if (b.bobotTingkatWilayah[k] !== undefined && (typeof b.bobotTingkatWilayah[k] !== 'number' || b.bobotTingkatWilayah[k] < 0)) throw new HttpError(400, 'INVALID_BOBOT_WILAYAH', `bobotTingkatWilayah.${k} harus number >=0`);
           }
         }

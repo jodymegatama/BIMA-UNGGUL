@@ -8,7 +8,7 @@ import { fetchNotificationsRaw } from '../../lib/notifications';
 import { ADMIN_ZONE, NOTIF_TITLE } from '../../constants/zones';
 
 
-export default function TopBar({ periode = '2026/2027', onMenu, zone = ADMIN_ZONE }) {
+export default function TopBar({ periode = '2026/2027', onMenu, zone = ADMIN_ZONE, adaPengumuman = false }) {
   const { pathname } = useLocation();
   // handle detail pages like /admin/validasi/:id
   const title = zone.titles[pathname] || (pathname.startsWith(`${zone.base}/validasi`) ? 'Antrian Validasi' : zone.label);
@@ -58,8 +58,9 @@ export default function TopBar({ periode = '2026/2027', onMenu, zone = ADMIN_ZON
   return (
     <div className="h-[64px] flex items-center justify-between gap-4 px-4 lg:px-6 border-b-2 border-zinc-100 bg-white shrink-0">
       <div className="flex items-center gap-3 min-w-0">
-        <button onClick={onMenu} className="lg:hidden w-9 h-9 rounded-[12px] border-2 border-zinc-200 bg-white flex items-center justify-center hover:bg-zinc-50 hover:border-zinc-300 active:translate-y-[1px] transition" aria-label="Buka menu">
+        <button onClick={onMenu} className="relative lg:hidden w-9 h-9 rounded-[12px] border-2 border-zinc-200 bg-white flex items-center justify-center hover:bg-zinc-50 hover:border-zinc-300 active:translate-y-[1px] transition" aria-label={adaPengumuman ? 'Buka menu, ada pemberitahuan baru' : 'Buka menu'}>
           <List size={18} weight="regular" />
+          {adaPengumuman && <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-600 border-2 border-white" />}
         </button>
         <div className="min-w-0">
           <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-faded">

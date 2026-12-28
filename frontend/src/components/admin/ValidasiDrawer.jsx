@@ -3,6 +3,7 @@ import { Link as LinkIcon, CheckCircle, XCircle, ArrowCounterClockwise, WarningC
 import StatusBadge from '../shared/StatusBadge';
 import { SkorPreviewCard } from './SkorPreview';
 import Drawer from '../shared/Drawer';
+import KriteriaIndikator from '../shared/KriteriaIndikator';
 import ReasonPopover from '../shared/ReasonPopover';
 import { ALASAN_TOLAK_VALIDASI } from '../../constants/alasan';
 
@@ -15,7 +16,7 @@ const Field = ({ label, children }) => (
  * Navigasi Sebelumnya/Berikutnya tanpa menutup; aksi di footer. Setelah setujui/tolak,
  * parent memindah `item` ke antrean Menunggu berikutnya.
  */
-export default function ValidasiDrawer({ item, onClose, onPrev, onNext, position, onApprove, onReject, onRevoke }) {
+export default function ValidasiDrawer({ item, onClose, onPrev, onNext, position, onApprove, onReject, onRevoke, apiBase = '/api/admin' }) {
   const [reason, setReason] = useState(null); // { mode: 'reject'|'revoke', rect }
 
   const open = (mode) => (e) => setReason({ mode, rect: e.currentTarget.getBoundingClientRect() });
@@ -89,6 +90,8 @@ export default function ValidasiDrawer({ item, onClose, onPrev, onNext, position
 
           <SkorPreviewCard preview={item.preview} status={item.status} indikator={item.indikatorNama} />
 
+          <KriteriaIndikator key={item.indikatorKode} kode={item.indikatorKode} apiBase={apiBase} />
+
           <div className="rounded-[12px] bg-zinc-50 border-2 border-zinc-100 p-4 space-y-3">
             <div className="text-[11px] font-black tracking-wide text-faded uppercase">Detail capaian</div>
             <div className="grid grid-cols-2 gap-3 text-[12px]">
@@ -98,8 +101,10 @@ export default function ValidasiDrawer({ item, onClose, onPrev, onNext, position
               {item._raw?.namaPeserta && <Field label="Nama Peserta/Murid">{item._raw.namaPeserta}</Field>}
               {item._raw?.statusPegawai && <Field label="Status Pegawai">{item._raw.statusPegawai === 'non_asn' ? 'non-ASN' : 'ASN'}</Field>}
               {item.tingkat && item.tingkat !== '-' && <Field label="Tingkat Wilayah">{item.tingkat}</Field>}
+              {item._raw?.jp != null && <Field label="Total JP">{item._raw.jp}</Field>}
+              {item._raw?.akreditasi && <Field label="Akreditasi">Ya (minimal A, masih berlaku)</Field>}
               {item._raw?.jenjangPendidikan && <Field label="Jenjang Pendidikan">{item._raw.jenjangPendidikan.toUpperCase()}</Field>}
-              {item._raw?.jumlah != null && item._raw.jumlah !== '' && <Field label="Jumlah ASN">{item._raw.jumlah}</Field>}
+              {item._raw?.jumlah != null && item._raw.jumlah !== '' && <Field label="Jumlah Pendidik dan Tenaga Kependidikan Lulus Jenjang Lanjutan">{item._raw.jumlah}</Field>}
               {item._raw?.pembilang != null && item._raw?.penyebut != null && (
                 <Field label="Rasio">
                   {item._raw.pembilang} dari {item._raw.penyebut}

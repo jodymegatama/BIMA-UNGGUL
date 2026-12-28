@@ -14,6 +14,8 @@ import {
   requestDeleteSubmissionItem,
   deleteDraftSubmissionItem,
 } from '../controllers/operatorController.js';
+import { listUntuk } from '../services/pengumumanService.js';
+import { bobotKriteria } from '../services/bobotService.js';
 
 const router = express.Router();
 
@@ -21,6 +23,8 @@ const router = express.Router();
 router.use(authMiddleware, roleMiddleware(['operator']));
 
 router.get('/madrasah', getMadrasah);
+router.get('/kriteria-bobot', async (req, res) => { res.json(await bobotKriteria()); });
+router.get('/pengumuman', async (req, res) => { res.json({ data: await listUntuk('operator') }); });
 router.patch('/madrasah', updateMadrasah);
 // Ref PRD §13 — status & data 10 indikator milik madrasah operator + daftar submission item
 router.get('/indikator', getIndikatorStatus);

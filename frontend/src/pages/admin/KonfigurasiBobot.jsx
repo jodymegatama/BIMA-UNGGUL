@@ -55,7 +55,7 @@ export default function KonfigurasiBobot() {
         const base = { id: b.indikatorId ?? b.indikator?.id, kode: slug, nama: b.nama || b.indikator?.nama || '' };
         if (tipe === 'per_tingkat') {
           const w = b.bobotTingkatWilayah || {};
-          map[slug] = { ...base, tipe, kabupaten: w.kabupaten ?? '', provinsi: w.provinsi ?? '', nasional: w.nasional ?? '', internasional: w.internasional ?? '' };
+          map[slug] = { ...base, tipe, kecamatan: w.kecamatan ?? '', kabupaten: w.kabupaten ?? '', provinsi: w.provinsi ?? '', nasional: w.nasional ?? '', internasional: w.internasional ?? '' };
         } else if (tipe === 'per_jenjang') {
           const j = b.bobotJenjang || {};
           map[slug] = { ...base, tipe, s1: j.s1 ?? '', s2: j.s2 ?? '', s3: j.s3 ?? '' };
@@ -100,7 +100,7 @@ export default function KonfigurasiBobot() {
     const filled = (v) => v !== '' && v !== null && v !== undefined && Number.isFinite(Number(v));
     const invalid = Object.values(data).some((it) => {
       if (it.tipe === 'per_capaian' || it.tipe === 'persentase') return !filled(it.nilai);
-      if (it.tipe === 'per_tingkat') return ![it.kabupaten, it.provinsi, it.nasional, it.internasional].every(filled);
+      if (it.tipe === 'per_tingkat') return ![it.kecamatan, it.kabupaten, it.provinsi, it.nasional, it.internasional].every(filled);
       if (it.tipe === 'per_jenjang') return ![it.s1, it.s2, it.s3].every(filled);
       return false;
     });
@@ -117,7 +117,7 @@ export default function KonfigurasiBobot() {
         if (!Number.isFinite(indikatorId)) return null;
         const payload = { indikatorId };
         if (v.tipe === 'per_capaian' || v.tipe === 'persentase') payload.nilaiBobot = Number(v.nilai);
-        if (v.tipe === 'per_tingkat') payload.bobotTingkatWilayah = { kabupaten: Number(v.kabupaten), provinsi: Number(v.provinsi), nasional: Number(v.nasional), internasional: Number(v.internasional) };
+        if (v.tipe === 'per_tingkat') payload.bobotTingkatWilayah = { kecamatan: Number(v.kecamatan), kabupaten: Number(v.kabupaten), provinsi: Number(v.provinsi), nasional: Number(v.nasional), internasional: Number(v.internasional) };
         if (v.tipe === 'per_jenjang') payload.bobotJenjang = { s1: Number(v.s1), s2: Number(v.s2), s3: Number(v.s3) };
         return payload;
       }).filter(Boolean);

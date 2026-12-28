@@ -378,6 +378,7 @@ describe.skipIf(!dbGate())('Validasi admin (E2E-VAL)', () => {
         institusi: 'Instansi E2E',
         namaPeserta: 'Peserta E2E',
         statusPegawai: 'asn',
+        jp: 20,
         linkBukti: 'https://example.com/bukti-lengkap',
       },
       userId: ctx.operator.id,
