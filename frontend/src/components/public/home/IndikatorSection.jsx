@@ -73,7 +73,7 @@ export default function IndikatorSection() {
             <h3 className="font-display font-black text-[16px] text-charcoal mt-4 leading-tight pr-8">Diklat Pendidik dan Tenaga Kependidikan</h3>
             <p className="text-[13px] leading-[1.5] text-pencil font-medium mt-1.5">
               Bukti diklat yang dilaksanakan pada tahun berjalan wajib dilampirkan: nama diklat, nama institusi penyelenggara, nama pelaksana ASN atau non-ASN,
-              dan status kepegawaian.
+              status kepegawaian, dan total JP (minimal 20).
             </p>
             <div className="mt-4 flex flex-wrap gap-1.5">
               <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-zinc-50 border-2 border-zinc-200 text-[11px] font-black text-charcoal">
@@ -100,11 +100,11 @@ export default function IndikatorSection() {
             <h3 className="font-display font-black text-[16px] text-charcoal mt-4 leading-tight">Penghargaan Individu Pendidik dan Tenaga Kependidikan</h3>
             <p className="text-[13px] leading-[1.5] text-pencil font-medium mt-1.5">
               Bukti penghargaan yang diterima pada tahun berjalan wajib dilampirkan: nama penghargaan, nama institusi penyelenggara, nama penerima ASN atau
-              non-ASN, dan status kepegawaian.
+              non-ASN, status kepegawaian, dan tingkat wilayah.
             </p>
             <div className="mt-4 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-zinc-50 border-2 border-zinc-200 text-[11px] font-black text-charcoal">
               <Calculator size={14} weight="fill" color="#525252" />
-              per capaian x bobot
+              per tingkat x bobot
             </div>
             <LampiranWajib
               fields={[
@@ -112,6 +112,7 @@ export default function IndikatorSection() {
                 'Nama Institusi Penyelenggara Penghargaan',
                 'Nama Penerima ASN/Non-ASN',
                 'Status Pegawai (ASN/Non-ASN)',
+                'Tingkat Wilayah',
               ]}
             />
           </article>
@@ -123,8 +124,8 @@ export default function IndikatorSection() {
             </div>
             <h3 className="font-display font-black text-[16px] text-charcoal mt-4 leading-tight">Penghargaan Institusi</h3>
             <p className="text-[13px] leading-[1.5] text-pencil font-medium mt-1.5">
-              Bukti fisik penghargaan pada tahun berjalan wajib dilampirkan: nama penghargaan, institusi penerbit, dan tingkat wilayah prestasi — kabupaten,
-              provinsi, nasional, atau internasional.
+              Bukti fisik penghargaan pada tahun berjalan wajib dilampirkan: nama penghargaan, institusi penerbit, dan tingkat wilayah prestasi — kecamatan,
+              kabupaten, provinsi, nasional, atau internasional.
             </p>
             <div className="mt-4 flex flex-wrap gap-1.5">
               <span className="h-6 px-2 rounded-full bg-white border-2 border-zinc-200 text-[11px] font-black">Kabupaten</span>
@@ -135,7 +136,7 @@ export default function IndikatorSection() {
               fields={[
                 'Nama Penghargaan',
                 'Institusi Penerbit Penghargaan',
-                'Tingkat Wilayah Prestasi (Kabupaten/Provinsi/Nasional/Internasional)',
+                'Tingkat Wilayah Prestasi (Kecamatan/Kabupaten/Provinsi/Nasional/Internasional)',
               ]}
             />
           </article>
@@ -148,7 +149,7 @@ export default function IndikatorSection() {
             <h3 className="font-display font-black text-[16px] text-charcoal mt-4 leading-tight">Prestasi Siswa</h3>
             <p className="text-[13px] leading-[1.5] text-pencil font-medium mt-1.5">
               Bukti prestasi yang diterima pada tahun berjalan wajib dilampirkan: nama penghargaan atau prestasi, institusi penerbit, nama murid, dan tingkat
-              wilayah prestasi (kabupaten, provinsi, nasional, internasional).
+              wilayah prestasi (kecamatan, kabupaten, provinsi, nasional, internasional).
             </p>
             <div className="mt-4 inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-zinc-50 border-2 border-zinc-200 text-[11px] font-black text-charcoal">
               <Calculator size={14} weight="fill" color="#525252" />
@@ -172,7 +173,7 @@ export default function IndikatorSection() {
             <h3 className="font-display font-black text-[16px] text-charcoal mt-4 leading-tight">Jumlah Pendidik dan Tenaga Kependidikan Lulus Jenjang Lanjutan</h3>
             <p className="text-[13px] leading-[1.5] text-charcoal/70 font-medium mt-1.5">
               Bukti ijazah jenjang lanjutan pendidik dan tenaga kependidikan pada tahun berjalan wajib dilampirkan: jenjang pendidikan S1, S2, atau S3 beserta
-              jumlah ASN.
+              jumlah pendidik dan tenaga kependidikan yang lulus.
             </p>
             <div className="mt-4 flex gap-1.5">
               <span className="flex-1 h-7 rounded-full bg-white border-2 border-zinc-200 flex items-center justify-center text-[11px] font-black">S1</span>
@@ -182,7 +183,7 @@ export default function IndikatorSection() {
             <LampiranWajib
               fields={[
                 'Jenjang Pendidikan (S1/S2/S3)',
-                'Jumlah ASN',
+                'Jumlah Pendidik dan Tenaga Kependidikan Lulus Jenjang Lanjutan',
               ]}
             />
           </article>

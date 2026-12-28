@@ -51,6 +51,8 @@ const ManajemenPeriode = lazy(() => import('./pages/admin/ManajemenPeriode'));
 const KonfigurasiBobot = lazy(() => import('./pages/admin/KonfigurasiBobot'));
 const ManajemenAkun = lazy(() => import('./pages/admin/ManajemenAkun'));
 const ExportLaporan = lazy(() => import('./pages/admin/ExportLaporan'));
+const AdminPengumuman = lazy(() => import('./pages/admin/Pengumuman'));
+const DaftarPengumuman = lazy(() => import('./components/shared/DaftarPengumuman'));
 const AuditLog = lazy(() => import('./pages/admin/AuditLog'));
 const AdminNotifikasi = lazy(() => import('./pages/admin/Notifikasi'));
 const MonitoringPengawas = lazy(() => import('./pages/admin/MonitoringPengawas'));
@@ -106,6 +108,7 @@ function AppRoutes() {
         <Route path="audit-log" element={<Zone><AuditLog /></Zone>} />
         <Route path="notifikasi" element={<Zone><AdminNotifikasi /></Zone>} />
         <Route path="pengawas" element={<Zone><MonitoringPengawas /></Zone>} />
+        <Route path="pengumuman" element={<Zone><AdminPengumuman /></Zone>} />
         <Route path="*" element={<NotFound />} />
       </Route>
 
@@ -120,6 +123,7 @@ function AppRoutes() {
         <Route path="leaderboard" element={<Zone><MadrasahBinaan key="leaderboard" view="leaderboard" /></Zone>} />
         <Route path="laporan" element={<Zone><ExportLaporan apiBase={PA} periodeUrl={PENGAWAS_ZONE.periodeUrl} /></Zone>} />
         <Route path="profil" element={<Zone><ProfilPengawas /></Zone>} />
+        <Route path="pengumuman" element={<Zone><DaftarPengumuman api={PA} /></Zone>} />
         <Route path="notifikasi" element={<Zone><AdminNotifikasi zone={PENGAWAS_ZONE} /></Zone>} />
         <Route path="*" element={<NotFound />} />
       </Route>

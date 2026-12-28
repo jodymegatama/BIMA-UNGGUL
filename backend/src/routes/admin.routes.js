@@ -15,6 +15,8 @@ import * as accountController from '../controllers/admin/accountController.js';
 import * as exportController from '../controllers/admin/exportController.js';
 import * as auditLogController from '../controllers/admin/auditLogController.js';
 import * as pengawasService from '../services/pengawasService.js';
+import * as pengumumanService from '../services/pengumumanService.js';
+import { bobotKriteria } from '../services/bobotService.js';
 
 const router = express.Router();
 
@@ -62,6 +64,7 @@ router.post('/periode/:id/batal-arsip', periodController.unarchive);
 
 // Bobot
 router.get('/bobot', bobotController.list);
+router.get('/kriteria-bobot', async (req, res) => { res.json(await bobotKriteria()); });
 router.patch('/bobot', bobotController.update);
 
 // Export
@@ -73,5 +76,12 @@ router.get('/audit-log', auditLogController.list);
 
 // Pengawas: monitoring kinerja + sumber dropdown penugasan madrasah
 router.get('/pengawas', async (req, res) => { res.json(await pengawasService.listPengawasMonitoring()); });
+
+// Pengumuman untuk operator/pengawas
+const actor = (req) => ({ userId: req.user.userId, ip: req.ip });
+router.get('/pengumuman', async (req, res) => { res.json({ data: await pengumumanService.listSemua() }); });
+router.post('/pengumuman', async (req, res) => { res.status(201).json({ data: await pengumumanService.buat(req.body, actor(req)) }); });
+router.patch('/pengumuman/:id', async (req, res) => { res.json({ data: await pengumumanService.ubah(req.params.id, req.body, actor(req)) }); });
+router.delete('/pengumuman/:id', async (req, res) => { res.json({ data: await pengumumanService.hapus(req.params.id, actor(req)) }); });
 
 export default router;

@@ -5,7 +5,7 @@ import { normalizeCapaianRows } from '../../lib/capaianRows';
 import { formatTanggal, STATUS_LABEL } from '../../lib/periode';
 
 const PER_PERIODE = 5;
-const TINGKAT = { kabupaten: 'Kabupaten', provinsi: 'Provinsi', nasional: 'Nasional', internasional: 'Internasional' };
+const TINGKAT = { kecamatan: 'Kecamatan', kabupaten: 'Kabupaten', provinsi: 'Provinsi', nasional: 'Nasional', internasional: 'Internasional' };
 
 /**
  * PrestasiTimeline — capaian Disetujui, dikelompokkan per periode (terbaru di atas).

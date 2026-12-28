@@ -3,7 +3,7 @@ import { SignOut, ShieldCheck, CalendarBlank } from 'phosphor-react';
 import SidebarProfileCard from '../shared/SidebarProfileCard';
 import { ADMIN_ZONE } from '../../constants/zones';
 
-export default function Sidebar({ admin, periode, pendingValidasi = 0, onNavigate, onLogout, zone = ADMIN_ZONE }) {
+export default function Sidebar({ admin, periode, pendingValidasi = 0, onNavigate, onLogout, zone = ADMIN_ZONE, adaPengumuman = false }) {
   const navigate = useNavigate();
   const handleLogout = () => {
     if (onLogout) onLogout();
@@ -47,6 +47,7 @@ export default function Sidebar({ admin, periode, pendingValidasi = 0, onNavigat
                   <m.icon size={18} weight="regular" />
                   {m.label}
                 </span>
+                {m.baru && adaPengumuman && <span className="h-5 px-2 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center">Baru</span>}
                 {m.badge && pendingValidasi > 0 && <span className={`min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center text-[10px] font-black ${isActive ? "bg-[#ffffff] text-[#58A700] dark:text-[#1D4ED8]" : "bg-eager text-white"}`}>{pendingValidasi}</span>}
                 </>)}
               </NavLink>

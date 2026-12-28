@@ -5,8 +5,9 @@ import {
   CaretDown, CaretRight, Info, Question, CheckCircle, Lightbulb, ArrowRight, DownloadSimple,
 } from 'phosphor-react';
 import StatusBadge from '../../components/shared/StatusBadge';
+import DaftarPengumuman from '../../components/shared/DaftarPengumuman';
 import PeriodeCutoffChip from '../../components/operator/PeriodeCutoffChip';
-import { INDIKATORS, INDIKATOR_FIELDS } from '../../constants/indikator';
+import { INDIKATORS, INDIKATOR_FIELDS, bolehDiisi, nomorIndikator } from '../../constants/indikator';
 import { useOperator } from '../../context/OperatorContext';
 import { deriveStatusClient, formatTanggal, countdownText } from '../../lib/periode';
 
@@ -89,7 +90,7 @@ const STEPS = [
     body: (
       <>
         <p>
-          Di halaman <b>Input Capaian</b> tersedia <b>{INDIKATORS.length} tab indikator</b>. Untuk tiap indikator:
+          Di halaman <b>Input Capaian</b> tersedia <b>tab indikator</b>. Untuk tiap indikator:
         </p>
         <ul className="mt-2 space-y-1 list-disc pl-5">
           <li>Klik <b>Tambah Baris Baru</b>, lalu isi semua field wajib (bertanda *).</li>
@@ -193,6 +194,7 @@ function fieldHint(f) {
   if (f.type === 'select') return (f.options || []).map((o) => o.label).join(' / ');
   if (f.type === 'textarea') return 'teks panjang';
   if (f.type === 'number') return 'angka';
+  if (f.type === 'checkbox') return 'centang';
   return 'teks';
 }
 
@@ -225,7 +227,7 @@ export default function Panduan() {
   const [openIndikator, setOpenIndikator] = useState(null);
   const [openFaq, setOpenFaq] = useState(null);
   // Periode aktif dari OperatorContext — single-flight GET /api/operator/indikator
-  const { periode } = useOperator();
+  const { periode, madrasah } = useOperator();
   const printDate = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 
   /** Unduh PDF → dialog cetak browser (pilih "Save as PDF"). Judul dokumen diset sementara agar nama file PDF bawaan rapi. */
@@ -264,6 +266,8 @@ export default function Panduan() {
           Kementerian Agama Kabupaten Pasuruan • Periode {periode?.namaPeriode || '2026/2027'} • Dicetak {printDate}
         </p>
       </div>
+
+      <DaftarPengumuman api="/api/operator" />
 
       {/* Stepper 7 langkah */}
       <div className="rounded-[16px] border-2 border-zinc-200 bg-white p-5 shadow-card">
@@ -313,13 +317,13 @@ export default function Panduan() {
           <span className="w-8 h-8 rounded-full bg-white border-2 border-zinc-200 flex items-center justify-center">
             <Table size={16} weight="regular" color="#777777" />
           </span>
-          Ringkasan 10 Indikator &amp; Field Lampiran
+          Ringkasan Indikator &amp; Field Lampiran
         </h2>
         <p className="text-[12px] font-medium text-pencil mt-1.5">
           Klik indikator untuk melihat field yang harus diisi. Tanda <span className="text-red-500 font-black">*</span> berarti wajib diisi.
         </p>
         <div className="mt-4 space-y-2">
-          {INDIKATORS.map((ind, i) => {
+          {INDIKATORS.filter((ind) => bolehDiisi(ind.kode, madrasah?.jenjang)).map((ind) => {
             const fields = INDIKATOR_FIELDS[ind.kode] || [];
             const open = openIndikator === ind.kode;
             return (
@@ -330,7 +334,7 @@ export default function Panduan() {
                 header={
                   <span className="flex items-center gap-2.5 min-w-0">
                     <span className="w-6 h-6 rounded-full bg-zinc-50 border-2 border-zinc-200 flex items-center justify-center text-[10px] font-black text-charcoal shrink-0">
-                      {i + 1}
+                      {nomorIndikator(ind.kode)}
                     </span>
                     <span className="text-[13px] font-black text-charcoal leading-tight">{ind.nama}</span>
                   </span>

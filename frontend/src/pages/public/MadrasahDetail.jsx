@@ -20,7 +20,7 @@ import { HasilBadge } from '../../components/shared/PeriodeTimeline';
 
 function capitalizeTingkat(v) {
   if (!v) return 'Kabupaten';
-  const map = { kabupaten: 'Kabupaten', provinsi: 'Provinsi', nasional: 'Nasional', internasional: 'Internasional' };
+  const map = { kecamatan: 'Kecamatan', kabupaten: 'Kabupaten', provinsi: 'Provinsi', nasional: 'Nasional', internasional: 'Internasional' };
   return map[String(v).toLowerCase()] || String(v);
 }
 

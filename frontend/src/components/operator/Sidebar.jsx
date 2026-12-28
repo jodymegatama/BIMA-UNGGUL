@@ -16,7 +16,7 @@ const menu = [
  * Sidebar — putih bersih, border tipis, tidak dot-pattern
  * Desktop: fixed 260px. Mobile: drawer overlay (controlled by parent)
  */
-export default function Sidebar({ madrasah, operator, onNavigate, onLogout }) {
+export default function Sidebar({ madrasah, operator, onNavigate, onLogout, adaPengumuman = false }) {
   const navigate = useNavigate();
   const handleLogout = () => {
     if (onLogout) onLogout();
@@ -56,6 +56,9 @@ export default function Sidebar({ madrasah, operator, onNavigate, onLogout }) {
           >
             <m.icon size={18} weight="regular" />
             {m.label}
+            {adaPengumuman && m.to === '/operator/panduan' && (
+              <span className="ml-auto h-5 px-2 rounded-full bg-red-600 text-white text-[10px] font-black flex items-center">Baru</span>
+            )}
           </NavLink>
         ))}
       </nav>

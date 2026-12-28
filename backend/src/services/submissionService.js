@@ -23,9 +23,18 @@ import { resolveAktifPeriode, deriveStatus } from './periodService.js';
 
 // ==================== Field rules per indikator (PRD §11) ====================
 
-const TINGKAT = ['kabupaten', 'provinsi', 'nasional', 'internasional'];
+const TINGKAT = ['kecamatan', 'kabupaten', 'provinsi', 'nasional', 'internasional'];
 const JENJANG = ['s1', 's2', 's3'];
 const STATUS_PEGAWAI = ['asn', 'non_asn'];
+
+/** Indikator yang hanya boleh diisi jenjang tertentu (masukan Pengawas 2026-12). */
+export const JENJANG_DIIZINKAN = {
+  rapor_rata_rata: ['MI', 'MTs', 'MA'],
+  siswa_lanjutan_unggulan: ['MA'],
+};
+
+/** Disembunyikan dari operator: di luar jenjang, kecuali sudah disetujui (hasil periode lama tetap tampil). */
+export const disembunyikan = (slug, jenjang, status) => !!JENJANG_DIIZINKAN[slug] && !JENJANG_DIIZINKAN[slug].includes(jenjang) && status !== 'disetujui';
 
 /**
  * required : wajib saat SUBMIT (draft boleh parsial)
@@ -43,6 +52,7 @@ export const FIELD_RULES = {
     institusi: { required: true, type: 'string', maxLen: 255 },
     namaPeserta: { required: true, type: 'string', maxLen: 255 },
     statusPegawai: { required: true, type: 'enum', values: STATUS_PEGAWAI },
+    jp: { required: true, type: 'int', min: 20, max: 10000 },
     linkBukti: { required: true, type: 'url' },
     catatan: { required: false, type: 'string', maxLen: 2000 },
   },
@@ -51,12 +61,14 @@ export const FIELD_RULES = {
     institusi: { required: true, type: 'string', maxLen: 255 },
     namaPeserta: { required: true, type: 'string', maxLen: 255 },
     statusPegawai: { required: true, type: 'enum', values: STATUS_PEGAWAI },
+    tingkatWilayah: { required: true, type: 'enum', values: TINGKAT },
     linkBukti: { required: true, type: 'url' },
     catatan: { required: false, type: 'string', maxLen: 2000 },
   },
   penghargaan_institusi: {
     namaKegiatan: { required: true, type: 'string', maxLen: 255 },
     institusi: { required: true, type: 'string', maxLen: 255 },
+    akreditasi: { required: false, type: 'bool' },
     tingkatWilayah: { required: true, type: 'enum', values: TINGKAT },
     linkBukti: { required: true, type: 'url' },
     catatan: { required: false, type: 'string', maxLen: 2000 },
@@ -120,6 +132,7 @@ function sanitizePayload(kode, raw) {
     }
     const rule = FIELD_RULES[kode][k];
     if (!rule) continue;
+    if (rule.type === 'bool') { out[k] = v === true || v === 'true'; continue; }
     if (v === undefined || v === null) { out[k] = null; continue; }
     // String kosong/spasi berarti "belum diisi" -> NULL, bukan ''.
     //
@@ -140,6 +153,8 @@ function sanitizePayload(kode, raw) {
       out[k] = v;
     }
   }
+  // Akreditasi diterbitkan lembaga nasional → tingkatnya dikunci.
+  if (out.akreditasi) out.tingkatWilayah = 'nasional';
   return out;
 }
 
@@ -214,6 +229,24 @@ async function getOwnedItem(itemId, madrasahId) {
   return item;
 }
 
+async function assertJenjang(slug, madrasahId) {
+  const boleh = JENJANG_DIIZINKAN[slug];
+  if (!boleh) return;
+  const m = await prisma.madrasah.findUnique({ where: { id: Number(madrasahId) }, select: { jenjang: true } });
+  if (!boleh.includes(m?.jenjang)) {
+    throw new HttpError(403, 'JENJANG_TIDAK_BERLAKU', `Indikator ini hanya diisi oleh ${boleh.join(', ')}.`);
+  }
+}
+
+/** Maksimal satu capaian akreditasi per madrasah per periode (yang ditolak tidak dihitung). */
+async function assertSatuAkreditasi(tx, { madrasahId, periodeId, excludeIds, baru }) {
+  if (!baru) return;
+  const lain = await tx.submissionItem.count({
+    where: { madrasahId: Number(madrasahId), periodeId, akreditasi: true, deletedAt: null, status: { not: 'ditolak' }, id: { notIn: excludeIds } },
+  });
+  if (lain + baru > 1) throw new HttpError(409, 'AKREDITASI_GANDA', 'Akreditasi hanya boleh diajukan satu kali per periode.');
+}
+
 // ==================== Draft & Submit (bulk) ====================
 
 /**
@@ -232,6 +265,7 @@ export async function saveItems({ indikatorId, kodeSlug, items, targetStatus, us
   if (!Array.isArray(items) || items.length === 0) throw new HttpError(400, 'MISSING_ITEMS', 'items array wajib diisi');
   if (items.length > 100) throw new HttpError(400, 'TOO_MANY_ITEMS', 'Maksimal 100 baris per permintaan');
 
+  await assertJenjang(indikator.slug, madrasahId);
   const periode = await requireWritablePeriod();
 
   // validasi semua dulu — all-or-nothing
@@ -247,6 +281,12 @@ export async function saveItems({ indikatorId, kodeSlug, items, targetStatus, us
   }
 
   return prisma.$transaction(async (tx) => {
+    const cleaned = items.map((raw) => sanitizePayload(indikator.slug, raw));
+    await assertSatuAkreditasi(tx, {
+      madrasahId, periodeId: periode.id,
+      excludeIds: cleaned.map((c) => c.id).filter(Boolean),
+      baru: cleaned.filter((c) => c.akreditasi).length,
+    });
     const results = [];
     for (const raw of items) {
       const clean = sanitizePayload(indikator.slug, raw);
@@ -326,6 +366,7 @@ export async function updateOwnItem({ id, body = {}, userId, madrasahId, ip }) {
   const indikator = await prisma.indikator.findUnique({ where: { id: item.indikatorId } });
   if (!indikator) throw new HttpError(404, 'INDIKATOR_NOT_FOUND', 'Indikator tidak ditemukan');
 
+  await assertJenjang(indikator.slug, madrasahId);
   const merged = { ...item, ...(body || {}) };
   const clean = sanitizePayload(indikator.slug, merged);
   delete clean.id;
@@ -337,6 +378,7 @@ export async function updateOwnItem({ id, body = {}, userId, madrasahId, ip }) {
   }
 
   return prisma.$transaction(async (tx) => {
+    await assertSatuAkreditasi(tx, { madrasahId, periodeId: periode.id, excludeIds: [itemId], baru: clean.akreditasi ? 1 : 0 });
     const updated = await tx.submissionItem.update({
       where: { id: itemId },
       data: { ...clean, status: targetStatus, alasanPenolakan: targetStatus === 'menunggu' ? null : undefined },

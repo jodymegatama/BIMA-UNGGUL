@@ -10,9 +10,9 @@ const prisma = new PrismaClient();
 async function main() {
   // 1) Pure validation checks
   const cases = [
-    ['diklat', { namaKegiatan: 'Diklat X', institusi: 'BDK Surabaya', namaPeserta: 'Jody', statusPegawai: 'asn', linkBukti: 'https://a.co/1' }, 'submit', 0],
-    ['diklat', { namaKegiatan: 'Diklat X', linkBukti: 'https://a.co/1' }, 'submit', 3], // missing institusi, namaPeserta, statusPegawai
-    ['diklat', { namaKegiatan: 'Diklat X', institusi: 'I', namaPeserta: 'P', statusPegawai: 'pns', linkBukti: 'https://a.co/1' }, 'submit', 1], // invalid enum
+    ['diklat', { namaKegiatan: 'Diklat X', institusi: 'BDK Surabaya', namaPeserta: 'Jody', statusPegawai: 'asn', jp: 20, linkBukti: 'https://a.co/1' }, 'submit', 0],
+    ['diklat', { namaKegiatan: 'Diklat X', linkBukti: 'https://a.co/1' }, 'submit', 4], // missing institusi, namaPeserta, statusPegawai, jp
+    ['diklat', { namaKegiatan: 'Diklat X', institusi: 'I', namaPeserta: 'P', statusPegawai: 'pns', jp: 20, linkBukti: 'https://a.co/1' }, 'submit', 1], // invalid enum
     ['lulus_jenjang_lanjutan', { jenjangPendidikan: 's2', jumlah: 2, linkBukti: 'https://a.co/2' }, 'submit', 0],
     ['rapor_rata_rata', { pembilang: 50, penyebut: 40, linkBukti: 'https://a.co/3' }, 'submit', 1], // pembilang > penyebut
     ['rasio_penerimaan', { pembilang: 112, penyebut: 90, linkBukti: 'https://a.co/4' }, 'submit', 1], // same rule
@@ -39,7 +39,7 @@ async function main() {
   try {
     const res = await submissionService.saveItems({
       indikatorId: indikator.id,
-      items: [{ namaKegiatan: 'Smoke Draft Diklat', institusi: 'BDK Surabaya', namaPeserta: 'Tester', statusPegawai: 'asn', linkBukti: 'https://example.com/bukti', catatan: 'smoke test' }],
+      items: [{ namaKegiatan: 'Smoke Draft Diklat', institusi: 'BDK Surabaya', namaPeserta: 'Tester', statusPegawai: 'asn', jp: 20, linkBukti: 'https://example.com/bukti', catatan: 'smoke test' }],
       targetStatus: 'draft',
       userId: user.id,
       madrasahId: user.madrasahId,
@@ -49,7 +49,7 @@ async function main() {
 
     const submitted = await submissionService.saveItems({
       indikatorId: indikator.id,
-      items: [{ id: res.data[0].id, namaKegiatan: 'Smoke Submit Diklat', institusi: 'BDK Surabaya', namaPeserta: 'Tester', statusPegawai: 'non_asn', linkBukti: 'https://example.com/bukti2' }],
+      items: [{ id: res.data[0].id, namaKegiatan: 'Smoke Submit Diklat', institusi: 'BDK Surabaya', namaPeserta: 'Tester', statusPegawai: 'non_asn', jp: 20, linkBukti: 'https://example.com/bukti2' }],
       targetStatus: 'menunggu',
       userId: user.id,
       madrasahId: user.madrasahId,

@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
+import PengumumanPopup from '../shared/PengumumanPopup';
+import { usePengumuman } from '../../lib/pengumuman';
 import { useAuth } from '../../context/AuthContext';
 import { apiFetch } from '../../lib/api';
 import { sharedFlight, getKey } from '../../lib/singleFlight';
@@ -14,6 +16,9 @@ export default function AdminLayout({ zone = ADMIN_ZONE }) {
   const { pathname } = useLocation();
   const [pendingValidasi, setPendingValidasi] = useState(0);
   const [namaPeriode, setNamaPeriode] = useState('—');
+  // hanya zona penerima (Pengawas) yang memuat pengumuman; Admin pembuatnya
+  const { list: pengumuman } = usePengumuman(zone.terimaPengumuman ? zone.api : null);
+  const adaBaru = pengumuman.some((p) => p.tayang);
 
   const admin = { nama: user?.name || user?.namaLengkap || '-', nip: user?.nip || '-' };
 
@@ -65,19 +70,20 @@ export default function AdminLayout({ zone = ADMIN_ZONE }) {
     <div className="min-h-[100dvh] bg-transparent flex">
       <aside className="hidden lg:flex w-[280px] shrink-0 sticky top-0 h-[100dvh] overflow-hidden">
         <div className="w-full">
-          <Sidebar zone={zone} admin={admin} periode={namaPeriode} pendingValidasi={pendingValidasi} />
+          <Sidebar zone={zone} admin={admin} periode={namaPeriode} pendingValidasi={pendingValidasi} adaPengumuman={adaBaru} />
         </div>
       </aside>
+      {user?.id && <PengumumanPopup userId={user.id} list={pengumuman} />}
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/30" onClick={() => setDrawer(false)} />
           <div className="absolute left-0 top-0 bottom-0 w-[300px] bg-white shadow-float">
-            <Sidebar zone={zone} admin={admin} periode={namaPeriode} pendingValidasi={pendingValidasi} onNavigate={() => setDrawer(false)} />
+            <Sidebar zone={zone} admin={admin} periode={namaPeriode} pendingValidasi={pendingValidasi} onNavigate={() => setDrawer(false)} adaPengumuman={adaBaru} />
           </div>
         </div>
       )}
       <div className="flex-1 flex flex-col min-w-0 min-h-[100dvh]">
-        <TopBar zone={zone} onMenu={() => setDrawer(true)} periode={namaPeriode} />
+        <TopBar zone={zone} onMenu={() => setDrawer(true)} periode={namaPeriode} adaPengumuman={adaBaru} />
         <main className="flex-1 p-4 lg:p-6 bg-transparent">
           <div className="max-w-[1100px] mx-auto">
             <Outlet context={{ refreshPending: fetchPending }} />

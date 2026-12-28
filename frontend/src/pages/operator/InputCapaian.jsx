@@ -15,7 +15,7 @@ import Select from '../../components/shared/Select';
 import CutoffCard from '../../components/operator/CutoffCard';
 import SkorCard from '../../components/operator/SkorCard';
 import Pagination, { useClientPage, OPERATOR_PAGE_SIZE } from '../../components/shared/Pagination';
-import { INDIKATORS, validateRow, buildPayload } from '../../constants/indikator';
+import { INDIKATORS, validateRow, buildPayload, bolehDiisi } from '../../constants/indikator';
 import { apiFetch } from '../../lib/api';
 import { normalizeCapaianRows, isEditable } from '../../lib/capaianRows';
 import { useOperator } from '../../context/OperatorContext';
@@ -67,7 +67,10 @@ export default function InputCapaian() {
 
   // Filter indikator dari ?tab= (null = Semua)
   const tabParam = searchParams.get('tab');
-  const activeKode = indikators.some((i) => i.kode === tabParam) ? tabParam : null;
+  // Indikator di luar jenjang disembunyikan, kecuali masih ada capaiannya (mis. yang ditolak).
+  const bisaDiisi = indikators.filter((i) => bolehDiisi(i.kode, madrasah?.jenjang));
+  const tampil = indikators.filter((i) => bisaDiisi.includes(i) || rows.some((r) => r.indikatorKode === i.kode));
+  const activeKode = tampil.some((i) => i.kode === tabParam) ? tabParam : null;
   const activeInd = indikators.find((i) => i.kode === activeKode);
 
   // State hanya di-set setelah await — aman dipanggil dari effect (loading awal = true).
@@ -286,7 +289,7 @@ export default function InputCapaian() {
             allCount={rows.length}
             activeKode={activeKode}
             onChange={setKode}
-            indikatorList={indikators}
+            indikatorList={tampil}
             counts={totalCounts}
             draftCounts={draftCounts}
             skorMap={skor?.tanpaBobot ? null : skor?.indikator}
@@ -399,8 +402,8 @@ export default function InputCapaian() {
         key={form.key}
         open={form.open}
         row={form.row}
-        indikators={indikators}
-        defaultKode={activeKode}
+        indikators={form.row ? indikators : bisaDiisi}
+        defaultKode={bisaDiisi.some((i) => i.kode === activeKode) ? activeKode : null}
         locked={inputTutup}
         skor={skor}
         onSave={handleSave}

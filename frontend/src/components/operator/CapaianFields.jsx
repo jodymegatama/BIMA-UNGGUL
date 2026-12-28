@@ -44,7 +44,8 @@ function Label({ htmlFor, field }) {
 }
 
 export default function CapaianFields({ values, indikatorKode, errors = {}, onChange, idPrefix = 'capaian' }) {
-  const fields = INDIKATOR_FIELDS[indikatorKode] || [];
+  // Akreditasi: tingkat dikunci Nasional, jadi pilihannya disembunyikan.
+  const fields = (INDIKATOR_FIELDS[indikatorKode] || []).filter((f) => !(values.akreditasi && f.key === 'tingkatWilayah'));
 
   // Field teks pendek berpasangan 2 kolom; field pertama, link, rasio, pilihan, catatan selebar penuh.
   const half = fields.map((f, i) => i > 0 && (f.type === 'text' || f.type === 'number') && f.key !== 'linkBukti');
@@ -96,6 +97,24 @@ export default function CapaianFields({ values, indikatorKode, errors = {}, onCh
           </div>
           <FieldError msg={err} />
           {!err && f.help && <div className="text-[11px] font-medium text-faded mt-1">{f.help}</div>}
+        </div>
+      );
+    }
+
+    if (f.type === 'checkbox') {
+      return (
+        <div key={f.key} className={wide(f)}>
+          <label className="flex items-center gap-2.5 min-h-12 px-3.5 py-2 rounded-[12px] border-2 border-zinc-200 bg-white cursor-pointer focus-within:ring-2 focus-within:ring-eager/20">
+            <input
+              type="checkbox" id={id} name={id} checked={!!values[f.key]} className="w-4 h-4 accent-eager"
+              onChange={(e) => {
+                onChange(f.key, e.target.checked);
+                if (e.target.checked) onChange('tingkatWilayah', 'nasional');
+              }}
+            />
+            <span className="text-[13px] font-black text-charcoal">{f.label}</span>
+          </label>
+          {f.help && <div className="text-[11px] font-medium text-faded mt-1">{f.help}</div>}
         </div>
       );
     }

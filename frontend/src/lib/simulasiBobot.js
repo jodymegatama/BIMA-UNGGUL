@@ -10,7 +10,7 @@ const CONTOH_CAPAIAN = [1, 3, 5];
 const CONTOH_PERSEN = [25, 50, 100];
 const CONTOH_LULUSAN = 10;
 
-const TINGKAT = [['kabupaten', 'Kab'], ['provinsi', 'Prov'], ['nasional', 'Nasional'], ['internasional', 'Inter']];
+const TINGKAT = [['kecamatan', 'Kec'], ['kabupaten', 'Kab'], ['provinsi', 'Prov'], ['nasional', 'Nasional'], ['internasional', 'Inter']];
 const JENJANG = [['s1', 'S1'], ['s2', 'S2'], ['s3', 'S3']];
 
 /**

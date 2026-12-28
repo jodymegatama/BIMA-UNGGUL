@@ -24,7 +24,7 @@ import {
   WarningCircle,
   SpinnerGap,
 } from 'phosphor-react';
-import { INDIKATORS } from '../../constants/indikator';
+import { INDIKATORS, bolehDiisi } from '../../constants/indikator';
 import { formatSkor } from '../../lib/format';
 import IndikatorTable from '../../components/public/madrasah/IndikatorTable';
 
@@ -364,7 +364,7 @@ export default function ProfilMadrasah() {
       </div>
 
       {/* Indikator table */}
-      <IndikatorTable data={indikatorSkor} />
+      <IndikatorTable data={indikatorSkor.filter((i) => bolehDiisi(i.kode, madrasah?.jenjang) || i.skor > 0)} />
 
       {/* Aksi */}
       <div className="flex flex-wrap gap-2">

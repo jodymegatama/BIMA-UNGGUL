@@ -4,9 +4,9 @@
  * Reference: PRD Section 11 (Formula skor per indikator), Section 17 (tie-breaker)
  * 
  * Tipe Formula:
- * - per_capaian: diklat, penghargaan_individu, siswa_lanjutan_unggulan, giat_inovatif
+ * - per_capaian: diklat, siswa_lanjutan_unggulan, giat_inovatif
  *   → Jumlah Approved × Bobot
- * - per_tingkat_wilayah: penghargaan_institusi, prestasi_siswa
+ * - per_tingkat_wilayah: penghargaan_individu, penghargaan_institusi, prestasi_siswa
  *   → Σ(Jumlah per tingkat × Bobot tingkat)
  * - per_jenjang: lulus_jenjang_lanjutan
  *   → Σ(Jumlah × Bobot per jenjang S1/S2/S3)

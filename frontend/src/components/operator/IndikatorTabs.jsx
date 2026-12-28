@@ -1,4 +1,4 @@
-import { INDIKATORS as MOCK_INDIKATORS } from '../../constants/indikator';
+import { INDIKATORS as MOCK_INDIKATORS, nomorIndikator } from '../../constants/indikator';
 
 /**
  * Chip filter indikator. showAll → chip "Semua" di depan (kode null); badge angka draft per indikator.
@@ -21,7 +21,7 @@ export default function IndikatorTabs({ activeKode, onChange, counts = {}, indik
           <span className={`min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center text-[10px] font-black ${activeKode == null ? 'bg-white text-eager' : 'bg-zinc-100 text-charcoal border border-zinc-200'}`}>{allCount}</span>
         </button>
       )}
-      {list.map((ind, idx) => {
+      {list.map((ind) => {
         const active = ind.kode === activeKode;
         const count = counts[ind.kode] || 0;
         // Jumlah draft server per indikator — satu-satunya sumber badge
@@ -47,7 +47,7 @@ export default function IndikatorTabs({ activeKode, onChange, counts = {}, indik
               active ? 'bg-eager text-white border-eager-dark shadow-sticker' : 'bg-white text-charcoal border-zinc-200 hover:border-zinc-300 hover:bg-zinc-50'
             }`}
           >
-            <span className="text-[11px] font-black opacity-70">{String(idx + 1).padStart(2, '0')}</span>
+            <span className="text-[11px] font-black opacity-70">{nomorIndikator(ind.kode)}</span>
             <span>{ind.short}</span>
             {count > 0 && (
               <span className={`min-w-[20px] h-5 px-1 rounded-full flex items-center justify-center text-[10px] font-black ${active ? 'bg-white text-eager' : 'bg-zinc-100 text-charcoal border border-zinc-200'}`}>

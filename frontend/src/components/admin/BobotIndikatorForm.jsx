@@ -115,8 +115,9 @@ export default function BobotIndikatorForm({ data, onChange, locked }) {
               {tipe === 'per_tingkat' && (
                 <div>
                   <div className="text-[11px] font-black tracking-wide text-charcoal uppercase">Bobot per tingkat wilayah</div>
-                  <div className="mt-1.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="mt-1.5 grid grid-cols-2 sm:grid-cols-5 gap-2">
                     {[
+                      { k: 'kecamatan', label: 'Kec' },
                       { k: 'kabupaten', label: 'Kab' },
                       { k: 'provinsi', label: 'Prov' },
                       { k: 'nasional', label: 'Nasional' },

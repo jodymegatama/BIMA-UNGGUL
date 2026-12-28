@@ -1,5 +1,4 @@
 import { Trophy, CheckCircle } from 'phosphor-react';
-import { INDIKATORS } from '../../../constants/indikator';
 import { formatSkor } from '../../../lib/format';
 import { NO_CELL } from '../../shared/Pagination';
 
@@ -19,7 +18,7 @@ export default function IndikatorTable({ data = [] }) {
           </span>
           <div>
             <div className="text-[13px] font-black text-charcoal leading-none">Rincian skor per indikator</div>
-            <div className="text-[11px] font-bold text-pencil">{INDIKATORS.length} indikator • total {totalDisplay} poin</div>
+            <div className="text-[11px] font-bold text-pencil">{data.length} indikator • total {totalDisplay} poin</div>
           </div>
         </div>
         <span className="hidden sm:inline-flex items-center shrink-0 gap-1 text-[11px] font-bold text-faded bg-white border-2 border-zinc-200 rounded-full px-3 h-7 whitespace-nowrap">

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
+import PengumumanPopup from '../shared/PengumumanPopup';
+import { usePengumuman } from '../../lib/pengumuman';
 import { useAuth } from '../../context/AuthContext';
 import { OperatorProvider, useOperator } from '../../context/OperatorContext';
 
@@ -15,6 +17,8 @@ function OperatorLayoutInner() {
   const { user, logout } = useAuth();
   const { madrasah: ctxMadrasah } = useOperator();
   const navigate = useNavigate();
+  const { list: pengumuman } = usePengumuman('/api/operator');
+  const adaBaru = pengumuman.some((p) => p.tayang);
 
   // SATU SUMBER DATA: dari OperatorContext (GET /api/operator/madrasah), bukan user.madrasah dummy
   const madrasah = {
@@ -36,22 +40,24 @@ function OperatorLayoutInner() {
       {/* desktop sidebar */}
       <aside className="hidden lg:flex w-[280px] shrink-0 sticky top-0 h-[100dvh] overflow-hidden">
         <div className="w-full">
-          <Sidebar madrasah={madrasah} operator={operator} onLogout={handleLogout} />
+          <Sidebar madrasah={madrasah} operator={operator} onLogout={handleLogout} adaPengumuman={adaBaru} />
         </div>
       </aside>
+
+      {user?.id && <PengumumanPopup userId={user.id} list={pengumuman} />}
 
       {/* mobile drawer */}
       {drawer && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-black/30" onClick={() => setDrawer(false)} />
           <div className="absolute left-0 top-0 bottom-0 w-[300px] bg-white shadow-float">
-            <Sidebar madrasah={madrasah} operator={operator} onNavigate={() => setDrawer(false)} onLogout={handleLogout} />
+            <Sidebar madrasah={madrasah} operator={operator} onNavigate={() => setDrawer(false)} onLogout={handleLogout} adaPengumuman={adaBaru} />
           </div>
         </div>
       )}
 
       <div className="flex-1 flex flex-col min-w-0 min-h-[100dvh]">
-        <TopBar onMenu={() => setDrawer(true)} periode="2026/2027" />
+        <TopBar onMenu={() => setDrawer(true)} periode="2026/2027" adaPengumuman={adaBaru} />
         <main className="flex-1 p-4 lg:p-6 bg-transparent">
           <div className="max-w-[1100px] mx-auto">
             <Outlet context={{ madrasah, operator }} />

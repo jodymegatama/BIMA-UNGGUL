@@ -110,6 +110,7 @@ function fieldValue(f, row) {
     return `${p} dari ${s} = ${ratioPct(p, s)}%`;
   }
   const v = row[f.key];
+  if (f.type === 'checkbox') return v ? 'Ya' : 'Tidak';
   if (v === '' || v == null) return null;
   return String(v);
 }

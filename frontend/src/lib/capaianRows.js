@@ -6,7 +6,7 @@
 import { INDIKATORS, INDIKATOR_FIELDS } from '../constants/indikator';
 import { apiFetch } from './api';
 
-const TINGKAT_LABEL = { kabupaten: 'Kabupaten', provinsi: 'Provinsi', nasional: 'Nasional', internasional: 'Internasional' };
+const TINGKAT_LABEL = { kecamatan: 'Kecamatan', kabupaten: 'Kabupaten', provinsi: 'Provinsi', nasional: 'Nasional', internasional: 'Internasional' };
 const JENJANG_LABEL = { s1: 'S1', s2: 'S2', s3: 'S3' };
 const STATUS_PEGAWAI_LABEL = { asn: 'ASN', non_asn: 'non-ASN' };
 
@@ -23,8 +23,10 @@ export function rowSummary(r) {
   if (r.namaPeserta) parts.push(r.namaPeserta);
   if (r.statusPegawai) parts.push(STATUS_PEGAWAI_LABEL[r.statusPegawai] || r.statusPegawai);
   if (r.tingkatWilayah) parts.push(TINGKAT_LABEL[r.tingkatWilayah] || r.tingkatWilayah);
+  if (r.jp != null && r.jp !== '') parts.push(`${r.jp} JP`);
+  if (r.akreditasi) parts.push('Akreditasi A');
   if (r.jenjangPendidikan) parts.push(JENJANG_LABEL[r.jenjangPendidikan] || r.jenjangPendidikan);
-  if (r.jumlah != null && r.jumlah !== '') parts.push(`Jumlah ASN: ${r.jumlah}`);
+  if (r.jumlah != null && r.jumlah !== '') parts.push(`Jumlah Pendidik dan Tenaga Kependidikan Lulus Jenjang Lanjutan: ${r.jumlah}`);
   if (r.pembilang != null && r.penyebut != null && r.pembilang !== '' && r.penyebut !== '') {
     const p = Number(r.pembilang);
     const s = Number(r.penyebut);
@@ -48,6 +50,8 @@ export function normalizeApiRows(apiData) {
     tingkatWilayah: r.tingkatWilayah || '',
     jenjangPendidikan: r.jenjangPendidikan || '',
     jumlah: r.jumlah ?? '',
+    jp: r.jp ?? '',
+    akreditasi: !!r.akreditasi,
     pembilang: r.pembilang ?? '',
     penyebut: r.penyebut ?? '',
     linkBukti: r.linkBukti || '',

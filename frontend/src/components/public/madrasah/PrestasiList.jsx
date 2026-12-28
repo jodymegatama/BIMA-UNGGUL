@@ -98,7 +98,7 @@ export default function PrestasiList({ prestasi = [] }) {
                         ) : isLulus ? (
                           <>
                             <div className="font-display font-black text-[14px] leading-tight text-charcoal">
-                              Lulus {String(p.jenjangPendidikan || '').toUpperCase()} — {p.jumlah ?? '-'} ASN
+                              Lulus {String(p.jenjangPendidikan || '').toUpperCase()} — {p.jumlah ?? '-'} orang
                             </div>
                             <div className="text-[12px] font-bold text-pencil mt-1 flex items-center gap-1.5">
                               <GraduationCap size={12} weight="regular" color="#777777" /> Jenjang {String(p.jenjangPendidikan || '').toUpperCase()}

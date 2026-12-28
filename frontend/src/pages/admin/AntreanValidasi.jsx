@@ -409,6 +409,7 @@ export default function AntreanValidasi({ apiBase = '/api/admin', initialTab = '
           )}
 
           <ValidasiDrawer
+            apiBase={apiBase}
             item={selected}
             onClose={() => setSelectedId(null)}
             onPrev={selectedIdx > 0 ? () => setSelectedId(viewRows[selectedIdx - 1].id) : null}

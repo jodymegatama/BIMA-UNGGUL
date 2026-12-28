@@ -67,7 +67,7 @@ async function main() {
       kode: '2',
       slug: 'penghargaan_individu',
       nama: 'Penghargaan Individu Pendidik dan Tenaga Kependidikan',
-      tipeFormula: 'per_capaian',
+      tipeFormula: 'per_tingkat_wilayah',
     },
     {
       kode: '3',

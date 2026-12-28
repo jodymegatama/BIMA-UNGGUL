@@ -2,6 +2,7 @@ import { prisma } from '../db/prisma.js';
 import { sortIndikators } from '../services/indikatorService.js';
 import { resolvePeriodeTerkini, deriveStatus } from '../services/periodService.js';
 import * as submissionService from '../services/submissionService.js';
+import { disembunyikan } from '../services/submissionService.js';
 import { computeSkorBreakdown, calculateRanking, simulasiSkor, previewSkorItem } from '../services/scoringService.js';
 import { buildArsipExcel, buildArsipPdf } from '../services/arsipExportService.js';
 
@@ -115,7 +116,7 @@ export const getIndikatorStatus = async (req, res) => {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
-    const user = await prisma.user.findUnique({ where: { id: Number(userId) } });
+    const user = await prisma.user.findUnique({ where: { id: Number(userId) }, include: { madrasah: { select: { jenjang: true } } } });
     if (!user) return res.status(404).json({ error: 'User not found' });
     if (!user.madrasahId) return res.status(400).json({ error: 'Operator belum terikat ke madrasah', code: 'NO_MADRASAH_BOUND' });
 
@@ -141,7 +142,9 @@ export const getIndikatorStatus = async (req, res) => {
     }
 
     const stats = { draft: 0, menunggu: 0, disetujui: 0, ditolak: 0 };
-    const data = sortIndikators(indikators).map((ind) => {
+    // indikator di luar jenjang hanya tampil bila sudah punya capaian disetujui
+    const tampil = indikators.filter((i) => !disembunyikan(i.slug, user.madrasah?.jenjang, statByInd[i.id]?.disetujui ? 'disetujui' : null));
+    const data = sortIndikators(tampil).map((ind) => {
       const s = statByInd[ind.id] || { draft: 0, menunggu: 0, disetujui: 0, ditolak: 0 };
       stats.draft += s.draft;
       stats.menunggu += s.menunggu;
@@ -191,7 +194,7 @@ export const listSubmissionItems = async (req, res) => {
     const userId = req.user?.userId;
     if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
-    const user = await prisma.user.findUnique({ where: { id: Number(userId) } });
+    const user = await prisma.user.findUnique({ where: { id: Number(userId) }, include: { madrasah: { select: { jenjang: true } } } });
     if (!user) return res.status(404).json({ error: 'User not found' });
     if (!user.madrasahId) return res.status(400).json({ error: 'Operator belum terikat ke madrasah', code: 'NO_MADRASAH_BOUND' });
 
@@ -212,7 +215,7 @@ export const listSubmissionItems = async (req, res) => {
     }
     if (periode) where.periodeId = periode.id;
 
-    const items = await prisma.submissionItem.findMany({
+    let items = await prisma.submissionItem.findMany({
       where,
       include: {
         indikator: { select: { id: true, kode: true, slug: true, nama: true, tipeFormula: true } },
@@ -223,6 +226,9 @@ export const listSubmissionItems = async (req, res) => {
       orderBy: { createdAt: 'desc' },
       take: 500,
     });
+
+    // arsip (?periodeId=) menampilkan apa adanya
+    if (req.query.periodeId === undefined) items = items.filter((r) => !disembunyikan(r.indikator.slug, user.madrasah?.jenjang, r.status));
 
     // pratinjau kontribusi skor per baris (periode tampilan saja; arsip tidak perlu) — rumus & bobot sama dengan leaderboard
     let data = items;

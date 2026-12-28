@@ -48,6 +48,7 @@ enum StatusDeleteRequest {
 }
 
 enum TingkatWilayah {
+  kecamatan
   kabupaten
   provinsi
   nasional
@@ -225,7 +226,9 @@ model SubmissionItem {
   
   // Spesifik per indikator
   statusPegawai     StatusPegawai?     // Diklat, Penghargaan Individu
-  tingkatWilayah    TingkatWilayah?    // Penghargaan Institusi, Prestasi Siswa
+  tingkatWilayah    TingkatWilayah? // Penghargaan Individu/Institusi, Prestasi Siswa
+  jp                Int? // Diklat: total jam pelajaran (minimal 20)
+  akreditasi        Boolean            @default(false) // Penghargaan Institusi: sertifikat akreditasi A
   jenjangPendidikan JenjangPendidikan? // Lulus Jenjang Lanjutan
   jumlah            Int?               // Jumlah ASN (Lulus Jenjang), atau pembilang "X dari Y"
   pembilang         Int?               // X dalam "X dari Y = Z%" (Rapor >85, Rasio Penerimaan)
@@ -324,3 +327,23 @@ model AuditLog {
   @@index([userId, createdAt]) // untuk audit trail per user
 }
 
+
+enum PenerimaPengumuman {
+  operator
+  pengawas
+  semua
+}
+
+model Pengumuman {
+  id            Int                @id @default(autoincrement())
+  judul         String             @db.VarChar(150)
+  isi           String             @db.Text
+  penerima      PenerimaPengumuman
+  mulaiTayang   DateTime
+  selesaiTayang DateTime
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  deletedAt     DateTime?
+
+  @@index([deletedAt, mulaiTayang])
+}

@@ -5,7 +5,7 @@
  */
 import {
   SquaresFour, ClipboardText, Calendar, Sliders, Users, FileArrowDown, Scroll, ChartBar,
-  Trash, Buildings, WarningCircle, Trophy, ClockCounterClockwise, UserCircle,
+  Trash, Buildings, WarningCircle, Trophy, ClockCounterClockwise, UserCircle, Megaphone,
 } from 'phosphor-react';
 
 export const ADMIN_ZONE = {
@@ -28,6 +28,7 @@ export const ADMIN_ZONE = {
         { to: '/admin/periode', label: 'Manajemen Periode', icon: Calendar },
         { to: '/admin/bobot', label: 'Konfigurasi Bobot', icon: Sliders },
         { to: '/admin/akun', label: 'Manajemen Akun & MA', icon: Users },
+        { to: '/admin/pengumuman', label: 'Pengumuman', icon: Megaphone },
       ],
     },
     {
@@ -46,6 +47,7 @@ export const ADMIN_ZONE = {
     '/admin/bobot': 'Konfigurasi Bobot',
     '/admin/akun': 'Manajemen Akun & Madrasah',
     '/admin/laporan': 'Laporan / Export',
+    '/admin/pengumuman': 'Pengumuman',
     '/admin/pengawas': 'Monitoring Pengawas',
   },
 };
@@ -56,6 +58,7 @@ export const PENGAWAS_ZONE = {
   periodeUrl: '/api/periode',
   label: 'Pengawas',
   brandSub: 'Pengawas Madrasah',
+  terimaPengumuman: true,
   groups: [
     {
       title: 'Validasi',
@@ -77,6 +80,7 @@ export const PENGAWAS_ZONE = {
     {
       title: 'Lainnya',
       items: [
+        { to: '/pengawas/pengumuman', label: 'Pengumuman', icon: Megaphone, baru: true },
         { to: '/pengawas/laporan', label: 'Laporan / Export', icon: FileArrowDown },
         { to: '/pengawas/profil', label: 'Profil', icon: UserCircle },
       ],
@@ -91,6 +95,7 @@ export const PENGAWAS_ZONE = {
     '/pengawas/belum-aktif': 'Madrasah Belum Aktif',
     '/pengawas/leaderboard': 'Leaderboard Binaan',
     '/pengawas/laporan': 'Laporan / Export',
+    '/pengawas/pengumuman': 'Pengumuman',
     '/pengawas/profil': 'Profil',
     '/pengawas/notifikasi': 'Notifikasi',
   },

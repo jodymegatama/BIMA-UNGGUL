@@ -27,7 +27,7 @@ const NOTIF_TITLE = {
   delete_request_rejected: 'Permintaan Hapus Ditolak',
 };
 
-export default function TopBar({ periode: periodeProp = '—', onMenu }) {
+export default function TopBar({ periode: periodeProp = '—', onMenu, adaPengumuman = false }) {
   const { pathname } = useLocation();
   const { periode: ctxPeriode } = useOperator();
   // Prioritas periode riil dari context (GET /api/operator/indikator, single-flight);
@@ -83,10 +83,11 @@ export default function TopBar({ periode: periodeProp = '—', onMenu }) {
       <div className="flex items-center gap-3 min-w-0">
         <button
           onClick={onMenu}
-          className="lg:hidden w-9 h-9 rounded-[12px] border-2 border-zinc-200 bg-white flex items-center justify-center hover:bg-zinc-50"
-          aria-label="Buka menu"
+          className="lg:hidden relative w-9 h-9 rounded-[12px] border-2 border-zinc-200 bg-white flex items-center justify-center hover:bg-zinc-50"
+          aria-label={adaPengumuman ? 'Buka menu, ada pemberitahuan baru' : 'Buka menu'}
         >
           <List size={18} weight="regular" />
+          {adaPengumuman && <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-red-600 border-2 border-white" />}
         </button>
         <div className="min-w-0">
           <div className="hidden sm:flex items-center gap-1.5 text-[11px] font-bold text-faded">
